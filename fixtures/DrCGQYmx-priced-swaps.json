@@ -1,0 +1,155 @@
+[
+ {
+  "sig": "aWkUZxVnFdjtTuACc9Zdv5C3WyckuydaWTy8y5yeBbwvLEV9NZgxydQJn6qRABWTeaKfyTRAQVAeKpNb9WDsNnr",
+  "token": "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+  "quote": "So11",
+  "side": "sell",
+  "ts": 1774080612,
+  "pool": "BE9uiVCxUovYpgA6ard68QRRzo3sCneAkhUtSgy8AjVW",
+  "error": "no candle in the 30 minutes up to 1774080600"
+ },
+ {
+  "sig": "2GznyUEX9JkPkjzjiiMWv4JTUVU6JDKjNNANfvvJhhaj1vZeLeQrhgeUDuTJxX5Pa78NU5HVqtEvcgHd9zqrC4aR",
+  "token": "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
+  "quote": "So11",
+  "side": "sell",
+  "ts": 1774080598,
+  "pool": "BS9uyGV6XmNnPkM4f3xgxCdQEaFv7RSKs6fwrpvYHxfL",
+  "candleGapMin": 0,
+  "execPrice": 7.293603351614124,
+  "candle": {
+   "o": 7.3096076808099095,
+   "h": 7.31319717203456,
+   "l": 7.3096076808099095,
+   "c": 7.31319717203456
+  },
+  "withinRange": false,
+  "vsClosePct": -0.26792413713884494
+ },
+ {
+  "sig": "5SQeVVzCAnhRW2XAjHmL4oAnkzszZMY1hEfo2XXimAEJm37tNpGgKq3CyX9qdwJeXqgHNycFVsY1FvEwjKrsSK6r",
+  "token": "Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ",
+  "quote": "So11",
+  "side": "sell",
+  "ts": 1774080589,
+  "pool": "8Z9m9PzPSMJymPHY7Rsbye4QCJHzxTrban5kcgujc6bw",
+  "error": "no candle in the 30 minutes up to 1774080540"
+ },
+ {
+  "sig": "5maycCLJfPToN3EpWNDFUvz386CUczE5cVTmA21fTUBSEnCe4n4hUXgo3w5DX4hKPQJ2uBMDeCvrJqnazq7qAEeq",
+  "token": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  "quote": "So11",
+  "side": "sell",
+  "ts": 1774080556,
+  "pool": "CmcVVxuMMCdsevwThLwU4PdESB5NxiZJU4mGrxB6QDE4",
+  "error": "no candle in the 30 minutes up to 1774080540"
+ },
+ {
+  "sig": "5dQMLPPxigxZk1QeEYJNX9pvotDJEDJPd61yxqfXPvAMU7D9QA9zEjKFk65QvdtWzchB85Kau6GZ5L46h3bvfs9w",
+  "token": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773863270,
+  "pool": "B8YAwjGYk6qidWzGBXMAxP7nYfG8g74EZ3Y4gFSsobRw",
+  "candleGapMin": 0,
+  "execPrice": 309.2390201768182,
+  "candle": {
+   "o": 308.460746395598,
+   "h": 310.25563999955693,
+   "l": 308.460746395598,
+   "c": 308.81280470402095
+  },
+  "withinRange": true,
+  "vsClosePct": 0.1380174223040251
+ },
+ {
+  "sig": "2PrJDsHGYiXTTkhxjFoEtZTs9ebuNrRzyp7uNY41tW6QLFRSa48MM8fcGVPXacbMU6iXczEmkE9bB5fg2XVz1Ata",
+  "token": "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773786086,
+  "pool": "6truu3rZuiB9rKQg4VYC3Dt3QwV7DgwGqXrYUcrvnDDE",
+  "candleGapMin": 0,
+  "execPrice": 675.1652919298434,
+  "candle": {
+   "o": 674.5293618058869,
+   "h": 675.8737852093559,
+   "l": 674.5293618058869,
+   "c": 674.5312564873379
+  },
+  "withinRange": true,
+  "vsClosePct": 0.09399645107733866
+ },
+ {
+  "sig": "38a3XVMhRqzVbjBC88zPWikFCqtGeNr8crwYcvHgdSrnhoYTN5iPM6i4DyvazrStFHu8ysSJqwXysg9dNXRfiyZc",
+  "token": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773769281,
+  "pool": "B8YAwjGYk6qidWzGBXMAxP7nYfG8g74EZ3Y4gFSsobRw",
+  "candleGapMin": 0,
+  "execPrice": 310.07250010948593,
+  "candle": {
+   "o": 309.51566666272095,
+   "h": 311.439202464608,
+   "l": 309.51566666272095,
+   "c": 309.672008247423
+  },
+  "withinRange": true,
+  "vsClosePct": 0.12932775691594411
+ },
+ {
+  "sig": "3Xj8RWPnpQjKLZAbo5MAGVJ6PYGPWPJ35QHfpEFBR23cKVHJxWPYzwNdrpFNy57GfYGhCutgeSXdEY7HPLR5g3fL",
+  "token": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773769069,
+  "pool": "B8YAwjGYk6qidWzGBXMAxP7nYfG8g74EZ3Y4gFSsobRw",
+  "candleGapMin": 0,
+  "execPrice": 309.51183459450147,
+  "candle": {
+   "o": 307.46805840913595,
+   "h": 310.391528885117,
+   "l": 307.46805840913595,
+   "c": 309.51566666272095
+  },
+  "withinRange": true,
+  "vsClosePct": -0.0012380853805557415
+ },
+ {
+  "sig": "UMLTwwdKm4dwhnDGNKi1FYW71HoBo9yhk6ZgaHS4c297sLLyGKceNLTwi6EZfMBeqqhd2BPigSYPqwckS4n5Bt5",
+  "token": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773754388,
+  "pool": "RyhF4cksVZY7vcqJpoytHcxcGNKRp27PEGhSnEPpbGv",
+  "candleGapMin": 0,
+  "execPrice": 146.63188425793518,
+  "candle": {
+   "o": 146.84134933162,
+   "h": 147.349031468025,
+   "l": 146.84134933162,
+   "c": 147.349031468025
+  },
+  "withinRange": false,
+  "vsClosePct": -0.4866996429803084
+ },
+ {
+  "sig": "44XhGxPaKMVwZyBmr6hWA8FjAaoRiKTp58Vh7e4xQEJ56PST1Q1A6fTKCz1B5fBEuuBNFKAKFCZnMJjpDmzWqx2h",
+  "token": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+  "quote": "EPjF",
+  "side": "sell",
+  "ts": 1773754379,
+  "pool": "RyhF4cksVZY7vcqJpoytHcxcGNKRp27PEGhSnEPpbGv",
+  "candleGapMin": 0,
+  "execPrice": 146.64976402327585,
+  "candle": {
+   "o": 146.216436008082,
+   "h": 146.888952875202,
+   "l": 146.216436008082,
+   "c": 146.84134933162
+  },
+  "withinRange": true,
+  "vsClosePct": -0.1304709533221988
+ }
+]

@@ -43,3 +43,14 @@ Next.js (App Router) + TypeScript + Tailwind, deployed on Vercel. Solana wallet 
 
 ## Submission checklist
 Live link, public GitHub repo, demo video under 3 min, README, .env.example, 2 to 4 screenshots, attribution visible.
+
+## Spike findings (Session 1, 2 Dec 2026)
+Kill check passed on wallet DrCGQYmx… (116 PnL tokens, 118 swaps): 7 of 10 swaps priced, all within 0.5% of the minute candle close.
+- The transfer fallback is required. Titan, OKX, Meteora and Pump leave `events.swap` empty, so derive each swap from `tokenTransfers` and `nativeTransfers`.
+- Only count swaps where the wallet itself is a party (sender or receiver in the transfers). Helius returns any transaction that mentions an address, which includes fee recipients and pools.
+- Use the wallet's net native SOL change (`accountData` nativeBalanceChange, plus the fee if it paid) and ignore wSOL token legs. Summing both double counts when Jupiter wraps or unwraps wSOL.
+- Quote assets seen are SOL and USDC. Match the pool whose quote token equals the swap's quote asset.
+- Minute candles only exist for minutes with trades. If no candle is found near a swap, mark it "not enough data" and leave it out of the average.
+- `networks` is required on the PnL endpoint. Wallets that never traded return HTTP 200 with zero tokens.
+- Not yet tested: buys, wallets that hold wSOL long term, long histories (paging beyond 3 pages).
+- Run the spike with `node --env-file=.env.local spike/run.mjs <wallet>`. Never `source` .env.local in a shell, it prints keys on errors.
