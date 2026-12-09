@@ -11,7 +11,7 @@ type State =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; report: Report; source: "live" | "sample" };
+  | { kind: "done"; report: Report; source: "live" | "sample"; cardUrl: string };
 
 export default function Home() {
   const [wallet, setWallet] = useState("");
@@ -24,10 +24,11 @@ export default function Home() {
     setState({ kind: "loading" });
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const res = await fetch(`/api/report?wallet=${encodeURIComponent(w)}&tz=${encodeURIComponent(tz)}`);
+      const qs = `wallet=${encodeURIComponent(w)}&tz=${encodeURIComponent(tz)}`;
+      const res = await fetch(`/api/report?${qs}`);
       const j = await res.json();
       if (!res.ok) return setState({ kind: "error", message: j.error ?? "Something went wrong." });
-      setState({ kind: "done", report: j.report, source: j.source });
+      setState({ kind: "done", report: j.report, source: j.source, cardUrl: `/api/card?${qs}` });
     } catch {
       setState({ kind: "error", message: "Could not reach the server. Check your connection and try again." });
     }
@@ -67,7 +68,7 @@ export default function Home() {
       <section className="mt-10" aria-live="polite">
         {state.kind === "loading" && <Loading />}
         {state.kind === "error" && <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">{state.message}</p>}
-        {state.kind === "done" && <Results report={state.report} source={state.source} />}
+        {state.kind === "done" && <Results report={state.report} source={state.source} cardUrl={state.cardUrl} />}
       </section>
 
       <footer className="mt-16 text-xs text-slate-500">Data by CoinGecko API. Swaps from Helius.</footer>
@@ -88,7 +89,7 @@ function Loading() {
   );
 }
 
-function Results({ report, source }: { report: Report; source: "live" | "sample" }) {
+function Results({ report, source, cardUrl }: { report: Report; source: "live" | "sample"; cardUrl: string }) {
   const { tiles, risk } = tilesFor(report);
   return (
     <div>
@@ -107,6 +108,33 @@ function Results({ report, source }: { report: Report; source: "live" | "sample"
       </div>
       <p className="mt-4 rounded-lg border border-amber-900/60 bg-amber-950/30 p-4 text-sm text-amber-200">{risk}</p>
       <p className="mt-3 text-xs text-slate-500">Data by CoinGecko API</p>
+      <ShareCard url={cardUrl} wallet={report.wallet} />
     </div>
+  );
+}
+
+function ShareCard({ url, wallet }: { url: string; wallet: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(new URL(url, window.location.href).toString());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked, the image link still works */ }
+  }
+  return (
+    <section className="mt-10" aria-label="Share card">
+      <h2 className="mb-3 text-lg font-semibold">Share your report card</h2>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt="Report card image" width={1200} height={675} className="w-full rounded-xl border border-slate-800" />
+      <div className="mt-3 flex flex-wrap gap-3">
+        <a href={url} download={`report-card-${wallet.slice(0, 6)}.png`} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-emerald-400">
+          Download image
+        </a>
+        <button type="button" onClick={copyLink} className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:border-emerald-400">
+          {copied ? "Link copied" : "Copy image link"}
+        </button>
+      </div>
+    </section>
   );
 }
