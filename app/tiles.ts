@@ -1,0 +1,65 @@
+import type { Report } from "@/lib/data/report";
+import { duration, hourLabel, pct, share, usd } from "@/lib/format";
+
+export interface Tile {
+  title: string;
+  value: string;
+  detail: string;
+  empty?: boolean;
+}
+
+const NED = "Not enough data";
+
+/** Turn a report into the six tiles and the risk line. Plain English, data only. */
+export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
+  const e = r.execution;
+  const execution: Tile = e.avgPct === null
+    ? { title: "Execution vs market", value: NED, detail: "No swaps could be matched to a minute candle.", empty: true }
+    : {
+        title: "Execution vs market",
+        value: `${Math.abs(e.avgPct).toFixed(2)}% ${e.avgPct >= 0 ? "better" : "worse"}`,
+        detail: `Average of ${e.priced} recent swaps against the pool's minute candle.${e.notEnoughData ? ` ${e.notEnoughData} had no candle nearby.` : ""}`,
+      };
+
+  const w = r.winRate;
+  const win: Tile = w.rate === null
+    ? { title: "Win rate", value: NED, detail: "No tokens with a realised result yet.", empty: true }
+    : { title: "Win rate", value: share(w.rate), detail: `${w.wins} of ${w.wins + w.losses} tokens closed with a realised profit.` };
+
+  const wl = r.winLoss;
+  const winLoss: Tile = wl.avgWinUsd === null && wl.avgLossUsd === null
+    ? { title: "Average win vs average loss", value: NED, detail: "No realised results yet.", empty: true }
+    : {
+        title: "Average win vs average loss",
+        value: `${wl.avgWinUsd === null ? "none" : usd(wl.avgWinUsd)} vs ${wl.avgLossUsd === null ? "none" : usd(wl.avgLossUsd)}`,
+        detail: wl.ratio === null ? "Per token, realised profit and loss." : `Per token, realised. Wins average ${wl.ratio >= 100 ? "over 100" : wl.ratio.toFixed(1)} times the size of losses.`,
+      };
+
+  const hold: Tile = r.hold.medianSeconds === null
+    ? { title: "Typical hold time", value: NED, detail: "No matched buys and sells in recent swaps.", empty: true }
+    : { title: "Typical hold time", value: duration(r.hold.medianSeconds), detail: `Median across ${r.hold.lots} closed positions.` };
+
+  const { best, worst } = r.hours;
+  const hours: Tile = !best || !worst
+    ? { title: "Best and worst hour", value: NED, detail: "Needs at least two hours with three or more closed positions.", empty: true }
+    : {
+        title: "Best and worst hour",
+        value: `${hourLabel(best.hour)} best, ${hourLabel(worst.hour)} worst`,
+        detail: `Average return on positions opened in that hour: ${pct(best.avgReturnPct, 1)} vs ${pct(worst.avgReturnPct, 1)}. Times in ${r.timeZone}.`,
+      };
+
+  const lt = r.longTail;
+  const longTail: Tile = !lt
+    ? { title: "Long tail vs majors", value: NED, detail: "No closed positions in tokens outside the top 100.", empty: true }
+    : {
+        title: "Long tail vs majors",
+        value: `${pct(lt.longTailAvgPct, 1)} vs SOL ${pct(lt.solAvgPct, 1)}`,
+        detail: `Average return on ${lt.lots} positions outside the CoinGecko top 100. BTC over the same periods: ${pct(lt.btcAvgPct, 1)}.`,
+      };
+
+  const risk = r.risk
+    ? `Largest single token: ${r.risk.symbol || "unknown"} at ${share(r.risk.share)} of traded volume (${usd(r.risk.volumeUsd)} of ${usd(r.risk.totalUsd)}).`
+    : "Largest single token: not enough data.";
+
+  return { tiles: [execution, win, winLoss, hold, hours, longTail], risk };
+}

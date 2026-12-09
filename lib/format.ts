@@ -1,0 +1,44 @@
+// Display helpers. Plain English, no dashes.
+export const isWallet = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());
+
+export function safeTimeZone(tz: string | null | undefined): string {
+  if (!tz) return "UTC";
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch { return "UTC"; }
+}
+
+export function pct(v: number, digits = 2): string {
+  const s = Math.abs(v).toFixed(digits);
+  const sign = Number(s) === 0 ? "" : v > 0 ? "+" : "−";
+  return `${sign}${s}%`;
+}
+
+export function usd(v: number): string {
+  const a = Math.abs(v);
+  const sign = v < 0 ? "−" : "";
+  if (a >= 1e9) return `${sign}$${(a / 1e9).toFixed(1)}B`;
+  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${sign}$${(a / 1e3).toFixed(1)}K`;
+  if (a >= 1) return `${sign}$${a.toFixed(2)}`;
+  if (a === 0) return "$0";
+  return `${sign}<$1`;
+}
+
+export function duration(seconds: number): string {
+  const units: [number, string][] = [[86400, "day"], [3600, "hour"], [60, "minute"]];
+  const parts: string[] = [];
+  let rest = Math.round(seconds);
+  for (const [size, name] of units) {
+    const n = Math.floor(rest / size);
+    if (n > 0 && parts.length < 2) { parts.push(`${n} ${name}${n === 1 ? "" : "s"}`); rest -= n * size; }
+    else if (parts.length) break;
+  }
+  return parts.length ? parts.join(" ") : "under a minute";
+}
+
+export function hourLabel(h: number): string {
+  const suffix = h < 12 ? "am" : "pm";
+  const n = h % 12 === 0 ? 12 : h % 12;
+  return `${n}${suffix}`;
+}
+
+export const share = (v: number) => `${Math.round(v * 100)}%`;
