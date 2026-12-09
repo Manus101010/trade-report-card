@@ -1,0 +1,134 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/lib/format";
+import { buildReport, lotRange } from "../report";
+import { sampleReport, SAMPLE_WALLET } from "../sample";
+import { mapLimit, priceSwaps, top100Mints } from "../fetchers";
+import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
+import { tilesFor } from "@/app/tiles";
+
+describe("format", () => {
+  it("validates wallets", () => {
+    expect(isWallet(SAMPLE_WALLET)).toBe(true);
+    expect(isWallet("0xabc")).toBe(false);
+    expect(isWallet("O".repeat(40))).toBe(false);
+  });
+  it("formats numbers", () => {
+    expect(pct(1.234)).toBe("+1.23%");
+    expect(pct(-0.5, 1)).toBe("−0.5%");
+    expect(pct(-0.001)).toBe("0.00%");
+    expect(usd(33545.68)).toBe("$33.5K");
+    expect(usd(2_500_000)).toBe("$2.5M");
+    expect(usd(-12.5)).toBe("−$12.50");
+    expect(usd(0.004)).toBe("<$1");
+    expect(share(0.16999)).toBe("17%");
+  });
+  it("formats durations and hours", () => {
+    expect(duration(30)).toBe("under a minute");
+    expect(duration(3600)).toBe("1 hour");
+    expect(duration(2 * 86400 + 3 * 3600 + 120)).toBe("2 days 3 hours");
+    expect(duration(86400 + 120)).toBe("1 day");
+    expect(duration(5400)).toBe("1 hour 30 minutes");
+    expect(hourLabel(0)).toBe("12am");
+    expect(hourLabel(12)).toBe("12pm");
+    expect(hourLabel(15)).toBe("3pm");
+  });
+  it("falls back to UTC for bad time zones", () => {
+    expect(safeTimeZone("Australia/Sydney")).toBe("Australia/Sydney");
+    expect(safeTimeZone("Not/AZone")).toBe("UTC");
+    expect(safeTimeZone(null)).toBe("UTC");
+  });
+});
+
+describe("sample report and tiles", () => {
+  const r = sampleReport("Australia/Sydney");
+  it("builds the fixture wallet report", () => {
+    expect(r.swaps).toBe(118);
+    expect(r.tokens).toBe(100);
+    expect(r.execution.priced).toBe(7);
+    expect(r.winRate.rate).toBeCloseTo(82 / 92);
+    expect(r.risk?.symbol).toBe("MSTRx");
+    expect(r.hold.medianSeconds).toBeNull();
+  });
+  it("maps to six tiles with plain copy and no dashes", () => {
+    const { tiles, risk } = tilesFor(r);
+    expect(tiles).toHaveLength(6);
+    expect(tiles[0].value).toBe("0.07% worse");
+    expect(tiles[1].value).toBe("89%");
+    expect(tiles[1].detail).toBe("82 of 92 tokens closed with a realised profit.");
+    expect(tiles[2].value).toBe("$33.5K vs <$1");
+    expect(tiles[3].empty).toBe(true);
+    expect(risk).toBe("Largest single token: MSTRx at 17% of traded volume ($493.1K of $2.9M).");
+    const all = JSON.stringify({ tiles, risk });
+    expect(all).not.toMatch(/[–—]/);
+    expect(all.toLowerCase()).not.toMatch(/you should|buy now|sell now/);
+  });
+});
+
+describe("report with closed lots", () => {
+  const W = "Wallet111111111111111111111111111111111111";
+  const TOK = "Tok1111111111111111111111111111111111111111";
+  const tx = (sig: string, ts: number, side: "buy" | "sell", usdc: number, tok: number): HeliusTx => ({
+    signature: sig, timestamp: ts, fee: 0, feePayer: "x", tokenTransfers: [
+      { mint: TOK, tokenAmount: tok, ...(side === "buy" ? { toUserAccount: W } : { fromUserAccount: W }) },
+      { mint: USDC, tokenAmount: usdc, ...(side === "buy" ? { fromUserAccount: W } : { toUserAccount: W }) },
+    ] });
+  // Buys at 01:00 UTC on 1 Jan 2026, sells two hours later at double the price.
+  const T = 1767229200;
+  const txs = [tx("a", T, "buy", 10, 10), tx("b", T + 7200, "sell", 20, 10)];
+
+  it("fills hold time and long tail", () => {
+    const sol: [number, number][] = [[(T - 60) * 1000, 100], [(T + 7000) * 1000, 110]];
+    const btc: [number, number][] = [[(T - 60) * 1000, 100], [(T + 7000) * 1000, 95]];
+    const r = buildReport({ wallet: W, txs, pnlJson: {}, executionValues: [], top100Mints: new Set(), sol, btc, timeZone: "UTC" });
+    expect(r.hold).toEqual({ medianSeconds: 7200, lots: 1 });
+    expect(r.longTail).toEqual({ lots: 1, longTailAvgPct: 100, solAvgPct: expect.closeTo(10), btcAvgPct: expect.closeTo(-5) });
+    const { tiles } = tilesFor(r);
+    expect(tiles[3].value).toBe("2 hours");
+    expect(tiles[5].value).toBe("+100.0% vs SOL +10.0%");
+    expect(lotRange(txs, W)).toEqual({ from: T, to: T + 7200 });
+    expect(lotRange([], W)).toBeNull();
+  });
+});
+
+describe("live fetchers with a mocked network", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+
+  it("runs tasks with a concurrency limit and keeps order", async () => {
+    let running = 0, peak = 0;
+    const out = await mapLimit([1, 2, 3, 4, 5], 2, async (n) => {
+      running++; peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--; return n * 2;
+    });
+    expect(out).toEqual([2, 4, 6, 8, 10]);
+    expect(peak).toBe(2);
+  });
+
+  it("prices swaps against the matching pool's candle and marks gaps as null", async () => {
+    const TOK = "Tok1111111111111111111111111111111111111111";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      calls.push(url);
+      if (url.includes("/tokens/")) return ok({ data: [
+        { attributes: { address: "SOLPOOL" }, relationships: { quote_token: { data: { id: `solana_${WSOL}` } } } },
+        { attributes: { address: "USDCPOOL" }, relationships: { quote_token: { data: { id: `solana_${USDC}` } } } },
+      ] });
+      if (url.includes("/pools/USDCPOOL/")) return ok({ data: { attributes: { ohlcv_list: [[600, 1, 1, 1, 10, 0]] } } });
+      return Promise.resolve(new Response("{}", { status: 500 }));
+    });
+    const s = (ts: number, quote: string): Swap => ({ sig: String(ts), ts, token: TOK, quote, side: "sell", quoteAmount: 102, tokenAmount: 10 });
+    const out = await priceSwaps([s(630, USDC), s(640, WSOL), s(5000, USDC)]);
+    expect(out[0]).toBeCloseTo(2);
+    expect(out[1]).toBeNull();
+    expect(out[2]).toBeNull();
+    expect(calls.filter((u) => u.includes("/tokens/"))).toHaveLength(1);
+  });
+
+  it("maps the top 100 to Solana mints", async () => {
+    vi.stubGlobal("fetch", (url: string) => url.includes("/coins/markets")
+      ? ok([{ id: "jupiter" }, { id: "bitcoin" }])
+      : ok([{ id: "jupiter", platforms: { solana: "JUPmint" } }, { id: "bitcoin", platforms: {} }, { id: "other", platforms: { solana: "X" } }]));
+    expect([...(await top100Mints())]).toEqual(["JUPmint"]);
+  });
+});

@@ -1,10 +1,112 @@
-// Placeholder until Session 3 builds the wallet input and six tiles.
+"use client";
+
+import { useState } from "react";
+import type { Report } from "@/lib/data/report";
+import { isWallet } from "@/lib/format";
+import { tilesFor } from "./tiles";
+
+const SAMPLE = "DrCGQYmxENb6xv5UhPzTU6TBKLifqmTvpZAhf7NA3UC4";
+
+type State =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "done"; report: Report; source: "live" | "sample" };
+
 export default function Home() {
+  const [wallet, setWallet] = useState("");
+  const [state, setState] = useState<State>({ kind: "idle" });
+
+  async function load(address: string) {
+    const w = address.trim();
+    setWallet(w);
+    if (!isWallet(w)) return setState({ kind: "error", message: "That does not look like a Solana wallet address." });
+    setState({ kind: "loading" });
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const res = await fetch(`/api/report?wallet=${encodeURIComponent(w)}&tz=${encodeURIComponent(tz)}`);
+      const j = await res.json();
+      if (!res.ok) return setState({ kind: "error", message: j.error ?? "Something went wrong." });
+      setState({ kind: "done", report: j.report, source: j.source });
+    } catch {
+      setState({ kind: "error", message: "Could not reach the server. Check your connection and try again." });
+    }
+  }
+
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: 32 }}>
-      <h1>Trading Report Card</h1>
-      <p>Paste a Solana wallet to see its report card. Coming soon.</p>
-      <p style={{ fontSize: 12, opacity: 0.7 }}>Data by CoinGecko API</p>
+    <main className="mx-auto max-w-4xl px-4 py-10 sm:py-16">
+      <header className="mb-8">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Trading Report Card</h1>
+        <p className="mt-2 text-slate-400">Paste a Solana wallet to see how it trades. Data only, no advice.</p>
+      </header>
+
+      <form
+        className="flex flex-col gap-3 sm:flex-row"
+        onSubmit={(e) => { e.preventDefault(); load(wallet); }}
+      >
+        <input
+          aria-label="Solana wallet address"
+          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400"
+          placeholder="Solana wallet address"
+          value={wallet}
+          onChange={(e) => setWallet(e.target.value)}
+          spellCheck={false}
+        />
+        <button
+          type="submit"
+          disabled={state.kind === "loading"}
+          className="rounded-lg bg-emerald-500 px-5 py-3 font-medium text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+        >
+          {state.kind === "loading" ? "Loading" : "Get report card"}
+        </button>
+      </form>
+      <button type="button" onClick={() => load(SAMPLE)} className="mt-3 text-sm text-emerald-400 underline underline-offset-4">
+        Try a sample wallet
+      </button>
+
+      <section className="mt-10" aria-live="polite">
+        {state.kind === "loading" && <Loading />}
+        {state.kind === "error" && <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">{state.message}</p>}
+        {state.kind === "done" && <Results report={state.report} source={state.source} />}
+      </section>
+
+      <footer className="mt-16 text-xs text-slate-500">Data by CoinGecko API. Swaps from Helius.</footer>
     </main>
+  );
+}
+
+function Loading() {
+  return (
+    <div>
+      <p className="mb-4 text-sm text-slate-400">Reading swaps and pricing them against minute candles. This can take up to a minute.</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-36 animate-pulse rounded-xl border border-slate-800 bg-slate-900" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Results({ report, source }: { report: Report; source: "live" | "sample" }) {
+  const { tiles, risk } = tilesFor(report);
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-400">
+        <span className="font-mono break-all">{report.wallet}</span>
+        <span>{report.swaps} swaps, {report.tokens} tokens{source === "sample" ? ", sample data" : ""}</span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {tiles.map((t) => (
+          <article key={t.title} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+            <h2 className="text-sm text-slate-400">{t.title}</h2>
+            <p className={`mt-2 text-2xl font-semibold ${t.empty ? "text-slate-500" : ""}`}>{t.value}</p>
+            <p className="mt-2 text-sm text-slate-400">{t.detail}</p>
+          </article>
+        ))}
+      </div>
+      <p className="mt-4 rounded-lg border border-amber-900/60 bg-amber-950/30 p-4 text-sm text-amber-200">{risk}</p>
+      <p className="mt-3 text-xs text-slate-500">Data by CoinGecko API</p>
+    </div>
   );
 }

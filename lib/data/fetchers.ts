@@ -1,0 +1,86 @@
+// Server only. Live data from Helius and CoinGecko. Keys come from the environment and are never logged.
+import { parseSwaps, pickCandle, vsMarketPct, type Candle, type HeliusTx, type PriceSeries, type Swap } from "@/lib/stats";
+
+const CG = "https://pro-api.coingecko.com/api/v3";
+const HOUR = 3600;
+
+export const hasKeys = () => Boolean(process.env.COINGECKO_API_KEY && process.env.HELIUS_API_KEY);
+
+async function getJson(url: string, headers: Record<string, string>, label: string, revalidate = HOUR) {
+  const res = await fetch(url, { headers: { accept: "application/json", ...headers }, next: { revalidate } });
+  if (!res.ok) throw new Error(`${label} failed with status ${res.status}`);
+  return res.json();
+}
+
+export const cg = (path: string, revalidate?: number) =>
+  getJson(`${CG}${path}`, { "x-cg-pro-api-key": process.env.COINGECKO_API_KEY ?? "" }, `CoinGecko ${path.split("?")[0]}`, revalidate);
+
+/** Up to `pages` pages of 100 swap transactions, newest first. */
+export async function heliusSwaps(wallet: string, pages = 5): Promise<HeliusTx[]> {
+  const out: HeliusTx[] = [];
+  let before = "";
+  for (let p = 0; p < pages; p++) {
+    const url = `https://api.helius.xyz/v0/addresses/${wallet}/transactions?api-key=${process.env.HELIUS_API_KEY}&type=SWAP&limit=100${before ? `&before=${before}` : ""}`;
+    const page: HeliusTx[] = await getJson(url, {}, "Helius swaps", 600);
+    if (!page.length) break;
+    out.push(...page);
+    before = page[page.length - 1].signature;
+    if (page.length < 100) break;
+  }
+  return out;
+}
+
+export const walletPnl = (wallet: string) => cg(`/onchain/wallets/${wallet}/pnl?networks=solana`, 600);
+
+/** Run tasks with a small concurrency limit. */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
+}
+
+/** Price the most recent `max` swaps against their pool's minute candle. null where not enough data. */
+export async function priceSwaps(swaps: Swap[], max = 20): Promise<(number | null)[]> {
+  const recent = swaps.slice(-max);
+  // One pools lookup per token, shared across quote assets.
+  const poolCache = new Map<string, Promise<any[]>>();
+  const poolFor = async (token: string, quote: string) => {
+    if (!poolCache.has(token)) poolCache.set(token, cg(`/onchain/networks/solana/tokens/${token}/pools`, 86400)
+      .then((j: any) => j.data ?? [])
+      .catch(() => []));
+    const pools = await poolCache.get(token)!;
+    return pools.find((p: any) => p.relationships?.quote_token?.data?.id === `solana_${quote}`)?.attributes?.address ?? null;
+  };
+  return mapLimit(recent, 5, async (s) => {
+    try {
+      const pool = await poolFor(s.token, s.quote);
+      if (!pool) return null;
+      const minute = Math.floor(s.ts / 60) * 60;
+      const j: any = await cg(`/onchain/networks/solana/pools/${pool}/ohlcv/minute?aggregate=1&limit=30&currency=token&before_timestamp=${minute + 60}`, 86400);
+      const picked = pickCandle((j.data?.attributes?.ohlcv_list ?? []) as Candle[], s.ts);
+      return picked ? vsMarketPct(s, picked.candle[4]) : null;
+    } catch { return null; }
+  });
+}
+
+/** Solana mint addresses of the CoinGecko top 100 by market cap. */
+export async function top100Mints(): Promise<Set<string>> {
+  const [markets, list] = await Promise.all([
+    cg("/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1", 86400),
+    cg("/coins/list?include_platform=true", 86400),
+  ]);
+  const ids = new Set((markets as any[]).map((m) => m.id));
+  const mints = new Set<string>();
+  for (const c of list as any[]) if (ids.has(c.id) && c.platforms?.solana) mints.add(c.platforms.solana);
+  return mints;
+}
+
+export async function priceRange(id: "solana" | "bitcoin", from: number, to: number): Promise<PriceSeries> {
+  const j: any = await cg(`/coins/${id}/market_chart/range?vs_currency=usd&from=${from - HOUR}&to=${to + HOUR}`, HOUR);
+  return j.prices ?? [];
+}
+
+export { parseSwaps };
