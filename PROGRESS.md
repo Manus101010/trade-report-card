@@ -28,6 +28,5 @@
 ## MANUS: to submit
 1. Add the two keys to the Claude Code cloud environment, and import the repo into Vercel with the same keys (gives the live link).
 2. Click Connect once on the live site with Phantom or Solflare and check the report loads.
-3. Make the GitHub repo public.
-4. Record the demo video from `docs/demo-script.md` (under 3 min).
-5. Submit the form: live link, repo link, video, screenshots from `docs/screenshots/`.
+3. Record the demo video from `docs/demo-script.md` (under 3 min).
+4. Submit the form: live link, repo link, video, screenshots from `docs/screenshots/`.
