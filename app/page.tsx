@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import type { Report } from "@/lib/data/report";
 import { isWallet } from "@/lib/format";
 import { tilesFor } from "./tiles";
@@ -16,6 +18,16 @@ type State =
 export default function Home() {
   const [wallet, setWallet] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
+  const { publicKey } = useWallet();
+  const lastKey = useRef<string | null>(null);
+
+  // When a wallet connects, fill the input with its address and load the report once.
+  useEffect(() => {
+    const key = publicKey?.toBase58() ?? null;
+    if (key && key !== lastKey.current) load(key);
+    lastKey.current = key;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicKey]);
 
   async function load(address: string) {
     const w = address.trim();
@@ -61,9 +73,12 @@ export default function Home() {
           {state.kind === "loading" ? "Loading" : "Get report card"}
         </button>
       </form>
-      <button type="button" onClick={() => load(SAMPLE)} className="mt-3 text-sm text-emerald-400 underline underline-offset-4">
-        Try a sample wallet
-      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <ConnectButton />
+        <button type="button" onClick={() => load(SAMPLE)} className="text-emerald-400 underline underline-offset-4">
+          Try a sample wallet
+        </button>
+      </div>
 
       <section className="mt-10" aria-live="polite">
         {state.kind === "loading" && <Loading />}
@@ -73,6 +88,27 @@ export default function Home() {
 
       <footer className="mt-16 text-xs text-slate-500">Data by CoinGecko API. Swaps from Helius.</footer>
     </main>
+  );
+}
+
+function ConnectButton() {
+  const { publicKey, connecting, disconnect } = useWallet();
+  const { setVisible } = useWalletModal();
+  if (publicKey) {
+    const k = publicKey.toBase58();
+    return (
+      <span className="text-slate-400">
+        Connected {k.slice(0, 4)}...{k.slice(-4)}{" "}
+        <button type="button" onClick={() => disconnect()} className="text-emerald-400 underline underline-offset-4">
+          Disconnect
+        </button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" onClick={() => setVisible(true)} disabled={connecting} className="text-emerald-400 underline underline-offset-4 disabled:opacity-60">
+      {connecting ? "Connecting" : "Connect wallet"}
+    </button>
   );
 }
 

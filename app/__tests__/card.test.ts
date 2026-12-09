@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFor, shortWallet } from "@/app/card";
+import { cardFor, shortWallet, valueFontSize } from "@/app/card";
 import { tilesFor } from "@/app/tiles";
 import { getReport } from "@/lib/data/get";
 import { sampleReport, SAMPLE_WALLET } from "@/lib/data/sample";
@@ -44,5 +44,13 @@ describe("getReport without keys", () => {
       if (saved.cg) process.env.COINGECKO_API_KEY = saved.cg;
       if (saved.h) process.env.HELIUS_API_KEY = saved.h;
     }
+  });
+});
+
+describe("valueFontSize", () => {
+  it("steps down for longer values", () => {
+    expect(valueFontSize("62%")).toBe(34);
+    expect(valueFontSize("x".repeat(23))).toBe(26);
+    expect(valueFontSize("x".repeat(31))).toBe(22);
   });
 });

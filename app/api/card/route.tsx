@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
-import { cardFor } from "@/app/card";
+import { cardFor, valueFontSize } from "@/app/card";
 import { getReport } from "@/lib/data/get";
 import { isWallet, safeTimeZone } from "@/lib/format";
 
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
           {card.tiles.map((t) => (
             <div key={t.title} style={{ display: "flex", flexDirection: "column", width: 344, height: 150, padding: 24, background: C.tile, border: `2px solid ${C.border}`, borderRadius: 18 }}>
               <div style={{ fontSize: 20, color: C.muted }}>{t.title}</div>
-              <div style={{ fontSize: t.value.length > 22 ? 26 : 34, marginTop: 14, color: t.empty ? C.dim : C.text }}>{t.value}</div>
+              <div style={{ fontSize: valueFontSize(t.value), marginTop: 14, color: t.empty ? C.dim : C.text }}>{t.value}</div>
             </div>
           ))}
         </div>
