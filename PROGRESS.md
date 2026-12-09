@@ -5,7 +5,7 @@
 - [x] Session 3: Page (PR #2): wallet input, loading state, 6 tiles, /api/report
 - [x] Session 4: Share card image (PR #3): `/api/card` PNG via next/og, preview, download and copy link on the page
 - [x] Session 5: Wallet connect and polish (PR #4). Deploy happens through Vercel GitHub integration once Manus links it
-- [ ] Session 6: README, screenshots, demo script
+- [x] Session 6: README, screenshots, demo script (PR #5). All six sessions done
 
 ## How it works now
 - `app/page.tsx` (client) calls `/api/report?wallet=&tz=`. The route (`app/api/report/route.ts`) fetches live data when COINGECKO_API_KEY and HELIUS_API_KEY are set, otherwise serves the sample wallet from fixtures and returns a friendly 503 for others.
@@ -17,11 +17,17 @@
 - `app/card.ts` `cardFor()` builds card copy from `tilesFor()`; `app/api/card/route.tsx` renders a 1200x675 PNG (next/og, built into Next, no extra dependency). Cached 5 minutes. For a live wallet the card route rebuilds the report, so it costs a second set of API calls (Next fetch revalidate caching should absorb most of them).
 
 ## Notes for next sessions
-- Session 6 (next): README (setup, How CoinGecko API is used, How Solana is used incl. wallet connect, what was built from 1 Dec), 2 to 4 screenshots taken with Playwright (`next start`, click "Try a sample wallet", wait for `article`), and a demo script for a video under 3 minutes. Headless check script pattern: open page, click Connect wallet, expect `.wallet-adapter-modal`, Escape, run sample.
-- Session 5 tested headless: Connect wallet button renders, opens the wallet modal ("You'll need a wallet on Solana to continue" since no extension), sample flow shows 6 tiles, no console errors. Not tested: a real wallet approving the connection.
-- MANUS: click Connect once on the live site with Phantom or Solflare and check the report loads for your wallet.
-- Card values now step down to font size 22 above 30 characters (`valueFontSize`). Still worth a look with a live wallet that has data in every tile.
-- Live data still needs COINGECKO_API_KEY and HELIUS_API_KEY in the cloud environment (not set on 9 or 10 Dec runs). Once keys are in the environment: run the live route against the sample wallet and one wallet that buys and sells, save fixtures, and check the numbers.
+- All sessions are done. Later runs: fixes and polish within CLAUDE.md scope only.
+- Session 6 added README.md, `docs/screenshots/` (report, share card, connect modal, mobile; taken with Playwright against `next start`, sample wallet) and `docs/demo-script.md` (about 2:50).
+- Session 6 headless check: sample flow shows 6 tiles, wallet modal opens, `/api/card` returns a PNG, no console errors.
+- Worth checking: sample wallet shows "$33.5K vs <$1" for average win vs average loss. Average loss under $1 may be real (82 of 92 winners) but deserves a look against the PnL fixture.
+- Live data still needs COINGECKO_API_KEY and HELIUS_API_KEY in the cloud environment (not set on 9 or 10 Dec runs). Once set: run the live route against the sample wallet and one wallet that buys and sells, save fixtures, check numbers, and retake screenshots if a wallet fills every tile.
 - The fixture wallet has no buys in its last 118 swaps, so hold time, best/worst hour and long tail show "Not enough data" for it.
 - CoinGecko PnL fixture returned 100 of 116 tokens. Check whether the endpoint pages.
-- Manus to do once: add the two keys to the Claude Code cloud environment, and import the repo into Vercel with the same keys.
+
+## MANUS: to submit
+1. Add the two keys to the Claude Code cloud environment, and import the repo into Vercel with the same keys (gives the live link).
+2. Click Connect once on the live site with Phantom or Solflare and check the report loads.
+3. Make the GitHub repo public.
+4. Record the demo video from `docs/demo-script.md` (under 3 min).
+5. Submit the form: live link, repo link, video, screenshots from `docs/screenshots/`.
