@@ -14,7 +14,8 @@ export interface HourBucket {
 
 /**
  * Tile 5. Group closed lots by the local hour the position was opened and average their return.
- * Hours with fewer than minTrades lots are left out. Needs at least two qualifying hours.
+ * Hours with fewer than minTrades lots are left out. Needs at least two qualifying hours,
+ * and no result when every qualifying hour has the same average (no best or worst to show).
  */
 export function bestWorstHour(lots: ClosedLot[], timeZone: string, minTrades = 3) {
   const sums = new Map<number, { n: number; sum: number }>();
@@ -32,5 +33,6 @@ export function bestWorstHour(lots: ClosedLot[], timeZone: string, minTrades = 3
   if (ok.length < 2) return { best: null, worst: null, byHour };
   const best = ok.reduce((a, b) => (b.avgReturnPct > a.avgReturnPct ? b : a));
   const worst = ok.reduce((a, b) => (b.avgReturnPct < a.avgReturnPct ? b : a));
+  if (best.avgReturnPct === worst.avgReturnPct) return { best: null, worst: null, byHour };
   return { best, worst, byHour };
 }

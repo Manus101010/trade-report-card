@@ -143,6 +143,15 @@ describe("best and worst hour", () => {
     expect(bestWorstHour(lots, "Australia/Sydney", 3).best?.hour).toBe(12);
     expect(bestWorstHour(lots.slice(0, 3), "UTC").best).toBeNull();
   });
+
+  it("returns no best or worst when all qualifying hours tie", () => {
+    const at = (h: number, r: number) => lot({ buyTs: T + h * 3600, returnPct: r });
+    const lots = [at(1, 10), at(1, 10), at(1, 10), at(2, 10), at(2, 10), at(2, 10)];
+    const r = bestWorstHour(lots, "UTC", 3);
+    expect(r.best).toBeNull();
+    expect(r.worst).toBeNull();
+    expect(r.byHour).toHaveLength(2);
+  });
 });
 
 describe("long tail vs majors", () => {
