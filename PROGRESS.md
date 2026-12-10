@@ -20,10 +20,10 @@
 - All sessions are done. Later runs: fixes and polish within CLAUDE.md scope only.
 - Session 6 added README.md, `docs/screenshots/` (report, share card, connect modal, mobile; taken with Playwright against `next start`, sample wallet) and `docs/demo-script.md` (about 2:50).
 - Session 6 headless check: sample flow shows 6 tiles, wallet modal opens, `/api/card` returns a PNG, no console errors.
-- Worth checking: sample wallet shows "$33.5K vs <$1" for average win vs average loss. Average loss under $1 may be real (82 of 92 winners) but deserves a look against the PnL fixture.
+- Fix run 10 Dec (auto/fix-pnl-paging): the PnL endpoint pages (`page`, `per_page` up to 300, sorted by realised PnL desc). Page 1 alone dropped the biggest losers, which is why the sample shows "$33.5K vs <$1". `walletPnl()` now asks for per_page=300 and pages until `total_tokens` is reached (max 5 pages), with mocked tests. The committed fixture still has only 100 of 116 tokens, so the sample tiles still undercount losses until the fixture is refetched with keys. Paging params come from the CoinGecko docs and have not been tried live.
 - Live data still needs COINGECKO_API_KEY and HELIUS_API_KEY in the cloud environment (not set on 9 or 10 Dec runs). Once set: run the live route against the sample wallet and one wallet that buys and sells, save fixtures, check numbers, and retake screenshots if a wallet fills every tile.
 - The fixture wallet has no buys in its last 118 swaps, so hold time, best/worst hour and long tail show "Not enough data" for it.
-- CoinGecko PnL fixture returned 100 of 116 tokens. Check whether the endpoint pages.
+- Once keys are set: refetch `fixtures/DrCGQYmx-cg-pnl.json` with all pages (expect 116 tokens), update the fixture test numbers, and retake the report screenshot.
 
 ## MANUS: to submit
 1. Add the two keys to the Claude Code cloud environment, and import the repo into Vercel with the same keys (gives the live link).

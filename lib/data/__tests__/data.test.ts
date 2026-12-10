@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/lib/format";
 import { buildReport, lotRange } from "../report";
 import { sampleReport, SAMPLE_WALLET } from "../sample";
-import { mapLimit, priceSwaps, top100Mints } from "../fetchers";
+import { mapLimit, priceSwaps, top100Mints, walletPnl } from "../fetchers";
 import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
 import { tilesFor } from "@/app/tiles";
 
@@ -123,6 +123,29 @@ describe("live fetchers with a mocked network", () => {
     expect(out[1]).toBeNull();
     expect(out[2]).toBeNull();
     expect(calls.filter((u) => u.includes("/tokens/"))).toHaveLength(1);
+  });
+
+  it("pages wallet PnL until every token is in", async () => {
+    const row = (i: number) => ({ address: `T${i}`, realized_pnl_usd: String(-i) });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      calls.push(url);
+      const page = Number(new URL(url).searchParams.get("page"));
+      const rows = page === 1 ? Array.from({ length: 300 }, (_, i) => row(i)) : [row(300), row(301)];
+      return ok({ data: { attributes: { total_tokens: 302, token_stats: rows } } });
+    });
+    const json = await walletPnl("W");
+    expect(json.data.attributes.token_stats).toHaveLength(302);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain("networks=solana");
+    expect(calls[0]).toContain("per_page=300");
+  });
+
+  it("stops after one PnL page when the wallet has few tokens", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => { calls.push(url); return ok({ data: { attributes: { total_tokens: 1, token_stats: [{ address: "A" }] } } }); });
+    expect((await walletPnl("W")).data.attributes.token_stats).toHaveLength(1);
+    expect(calls).toHaveLength(1);
   });
 
   it("maps the top 100 to Solana mints", async () => {
