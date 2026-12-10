@@ -30,7 +30,25 @@ export async function heliusSwaps(wallet: string, pages = 5): Promise<HeliusTx[]
   return out;
 }
 
-export const walletPnl = (wallet: string) => cg(`/onchain/wallets/${wallet}/pnl?networks=solana`, 600);
+/**
+ * Wallet PnL, all pages merged into one response. The endpoint returns `per_page` tokens per page
+ * (default 100, max 300) sorted by realised PnL, so stopping at page 1 drops the biggest losers.
+ */
+export async function walletPnl(wallet: string, maxPages = 5): Promise<any> {
+  let first: any = null;
+  const rows: any[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const json = await cg(`/onchain/wallets/${wallet}/pnl?networks=solana&per_page=300&page=${page}`, 600);
+    const a = json?.data?.attributes;
+    const pageRows: any[] = a?.token_stats ?? [];
+    if (!first) first = json;
+    rows.push(...pageRows);
+    const total = Number(a?.total_tokens);
+    if (!pageRows.length || pageRows.length < 300 || (Number.isFinite(total) && rows.length >= total)) break;
+  }
+  if (first?.data?.attributes) first.data.attributes.token_stats = rows;
+  return first;
+}
 
 /** Run tasks with a small concurrency limit. */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
