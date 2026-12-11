@@ -7,7 +7,11 @@ export interface HeliusTx {
   fee: number;
   feePayer: string;
   transactionError?: unknown;
-  accountData?: { account: string; nativeBalanceChange: number }[];
+  accountData?: {
+    account: string;
+    nativeBalanceChange: number;
+    tokenBalanceChanges?: { userAccount?: string; mint: string }[];
+  }[];
   tokenTransfers?: { mint: string; tokenAmount: number; fromUserAccount?: string; toUserAccount?: string }[];
 }
 
@@ -25,6 +29,18 @@ export function parseSwap(tx: HeliusTx, wallet: string): Swap | null {
   // skipped because they double count when the swap wraps or unwraps SOL.
   const acc = tx.accountData?.find((a) => a.account === wallet);
   if (acc) add(WSOL, (acc.nativeBalanceChange + (tx.feePayer === wallet ? tx.fee : 0)) / 1e9);
+  // Token account rent: opening a token account for a new token moves about 0.002 SOL from the
+  // wallet into that account, and closing it moves it back. That is not part of the trade price,
+  // so add back the native change of the wallet's own token accounts (not wSOL ones).
+  if (acc) {
+    let rent = 0;
+    for (const a of tx.accountData ?? []) {
+      if (a.account === wallet) continue;
+      const tbc = a.tokenBalanceChanges ?? [];
+      if (tbc.some((c) => c.userAccount === wallet) && tbc.every((c) => c.mint !== WSOL)) rent += a.nativeBalanceChange;
+    }
+    if (rent) add(WSOL, rent / 1e9);
+  }
   for (const t of tx.tokenTransfers ?? []) {
     if (t.mint === WSOL) continue;
     if (t.toUserAccount === wallet) add(t.mint, t.tokenAmount);

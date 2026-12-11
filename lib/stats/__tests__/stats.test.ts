@@ -55,6 +55,39 @@ describe("parseSwap", () => {
   });
 });
 
+describe("parseSwap token account rent", () => {
+  const base: HeliusTx = { signature: "r", timestamp: 100, fee: 5000, feePayer: "W", accountData: [], tokenTransfers: [] };
+  it("leaves out rent for a new token account on a buy", () => {
+    const tx = { ...base,
+      accountData: [
+        { account: "W", nativeBalanceChange: -100_000_000 - 2_039_280 - 5000 },
+        { account: "ATA", nativeBalanceChange: 2_039_280, tokenBalanceChanges: [{ userAccount: "W", mint: TOK }] },
+      ],
+      tokenTransfers: [{ mint: TOK, tokenAmount: 1000, toUserAccount: "W", fromUserAccount: "P" }] };
+    expect(parseSwap(tx, "W")).toMatchObject({ side: "buy", quote: WSOL, tokenAmount: 1000 });
+    expect(parseSwap(tx, "W")!.quoteAmount).toBeCloseTo(0.1, 9);
+  });
+  it("leaves out rent returned when a sell closes the token account", () => {
+    const tx = { ...base, feePayer: "other",
+      accountData: [
+        { account: "W", nativeBalanceChange: 250_000_000 + 2_039_280 },
+        { account: "ATA", nativeBalanceChange: -2_039_280, tokenBalanceChanges: [{ userAccount: "W", mint: TOK }] },
+      ],
+      tokenTransfers: [{ mint: TOK, tokenAmount: 1000, fromUserAccount: "W", toUserAccount: "P" }] };
+    expect(parseSwap(tx, "W")!.quoteAmount).toBeCloseTo(0.25, 9);
+  });
+  it("ignores accounts owned by others and the wallet's wSOL account", () => {
+    const tx = { ...base, feePayer: "other",
+      accountData: [
+        { account: "W", nativeBalanceChange: 250_000_000 },
+        { account: "POOL", nativeBalanceChange: -9_000_000, tokenBalanceChanges: [{ userAccount: "P", mint: TOK }] },
+        { account: "WSOLACC", nativeBalanceChange: 7_000_000, tokenBalanceChanges: [{ userAccount: "W", mint: WSOL }] },
+      ],
+      tokenTransfers: [{ mint: TOK, tokenAmount: 1000, fromUserAccount: "W", toUserAccount: "P" }] };
+    expect(parseSwap(tx, "W")!.quoteAmount).toBeCloseTo(0.25, 9);
+  });
+});
+
 describe("execution quality", () => {
   const candles: Candle[] = [[600, 1, 1, 1, 10], [720, 1, 1, 1, 12], [1200, 1, 1, 1, 99]];
 
