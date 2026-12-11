@@ -148,6 +148,26 @@ describe("live fetchers with a mocked network", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("keeps paging PnL when the server caps the page size below what we asked", async () => {
+    const calls: string[] = [];
+    const rowsFor = (page: number) => Array.from({ length: page === 2 ? 16 : 100 }, (_, i) => ({ address: `T${page}-${i}` }));
+    vi.stubGlobal("fetch", (url: string) => {
+      calls.push(url);
+      const page = Number(new URL(url).searchParams.get("page"));
+      return ok({ data: { attributes: { total_tokens: 116, token_stats: rowsFor(page) } } });
+    });
+    expect((await walletPnl("W")).data.attributes.token_stats).toHaveLength(116);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("stops PnL paging when the server ignores the page number", async () => {
+    const calls: string[] = [];
+    const same = Array.from({ length: 100 }, (_, i) => ({ address: `T${i}` }));
+    vi.stubGlobal("fetch", (url: string) => { calls.push(url); return ok({ data: { attributes: { total_tokens: 116, token_stats: same } } }); });
+    expect((await walletPnl("W")).data.attributes.token_stats).toHaveLength(100);
+    expect(calls).toHaveLength(2);
+  });
+
   it("maps the top 100 to Solana mints", async () => {
     vi.stubGlobal("fetch", (url: string) => url.includes("/coins/markets")
       ? ok([{ id: "jupiter" }, { id: "bitcoin" }])
