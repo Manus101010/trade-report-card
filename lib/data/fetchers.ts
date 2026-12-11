@@ -31,20 +31,34 @@ export async function heliusSwaps(wallet: string, pages = 5): Promise<HeliusTx[]
 }
 
 /**
- * Wallet PnL, all pages merged into one response. The endpoint returns `per_page` tokens per page
- * (default 100, max 300) sorted by realised PnL, so stopping at page 1 drops the biggest losers.
+ * Wallet PnL, all pages merged into one response. The endpoint returns up to `per_page` tokens per
+ * page sorted by realised PnL, so stopping at page 1 drops the biggest losers. When `total_tokens`
+ * is given we page until it is reached, even if the server sends fewer rows than we asked for
+ * (it may cap per_page). Rows are deduplicated by address, and a page that adds nothing new stops
+ * the loop, in case the server ignores `page`.
  */
 export async function walletPnl(wallet: string, maxPages = 5): Promise<any> {
+  const PER_PAGE = 300;
   let first: any = null;
   const rows: any[] = [];
+  const seen = new Set<string>();
   for (let page = 1; page <= maxPages; page++) {
-    const json = await cg(`/onchain/wallets/${wallet}/pnl?networks=solana&per_page=300&page=${page}`, 600);
+    const json = await cg(`/onchain/wallets/${wallet}/pnl?networks=solana&per_page=${PER_PAGE}&page=${page}`, 600);
     const a = json?.data?.attributes;
     const pageRows: any[] = a?.token_stats ?? [];
     if (!first) first = json;
-    rows.push(...pageRows);
+    let added = 0;
+    for (const r of pageRows) {
+      const key = `${r?.address ?? ""}|${r?.network ?? ""}`;
+      if (r?.address && seen.has(key)) continue;
+      if (r?.address) seen.add(key);
+      rows.push(r);
+      added++;
+    }
     const total = Number(a?.total_tokens);
-    if (!pageRows.length || pageRows.length < 300 || (Number.isFinite(total) && rows.length >= total)) break;
+    if (!added) break;
+    if (Number.isFinite(total) && total > 0) { if (rows.length >= total) break; }
+    else if (pageRows.length < PER_PAGE) break;
   }
   if (first?.data?.attributes) first.data.attributes.token_stats = rows;
   return first;
