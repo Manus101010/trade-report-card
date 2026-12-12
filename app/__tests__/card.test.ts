@@ -30,6 +30,20 @@ describe("share card copy", () => {
   });
 });
 
+describe("execution tile wording", () => {
+  const base = sampleReport("UTC");
+  const value = (avgPct: number) => tilesFor({ ...base, execution: { avgPct, priced: 5, notEnoughData: 0 } }).tiles[0].value;
+  it("says in line with market when the average rounds to zero", () => {
+    expect(value(-0.001)).toBe("In line with market");
+    expect(value(0.004)).toBe("In line with market");
+    expect(value(0)).toBe("In line with market");
+  });
+  it("keeps better and worse for visible differences", () => {
+    expect(value(0.12)).toBe("0.12% better");
+    expect(value(-0.3)).toBe("0.30% worse");
+  });
+});
+
 describe("getReport without keys", () => {
   it("serves the sample wallet and refuses others", async () => {
     const saved = { cg: process.env.COINGECKO_API_KEY, h: process.env.HELIUS_API_KEY };
