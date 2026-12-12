@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/lib/format";
 import { buildReport, lotRange } from "../report";
 import { sampleReport, SAMPLE_WALLET } from "../sample";
-import { mapLimit, priceSwaps, top100Mints, walletPnl } from "../fetchers";
+import { heliusContinueFrom, heliusSwaps, mapLimit, priceSwaps, top100Mints, walletPnl } from "../fetchers";
 import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
 import { tilesFor } from "@/app/tiles";
 
@@ -166,6 +166,28 @@ describe("live fetchers with a mocked network", () => {
     vi.stubGlobal("fetch", (url: string) => { calls.push(url); return ok({ data: { attributes: { total_tokens: 116, token_stats: same } } }); });
     expect((await walletPnl("W")).data.attributes.token_stats).toHaveLength(100);
     expect(calls).toHaveLength(2);
+  });
+
+  it("keeps searching older Helius history when a stretch has no swaps", async () => {
+    const SIG = "5h6xBEauJ3PK6SWCZ1PGjBvj8vDdWG3KpwATGy1ARAXFSDwt8GFXM7W5Ncn16wmqokgpiKRLuS83KUxyZyv2sUYv";
+    const msg = { error: `Failed to find events within the search period. To continue search, query the API again with the \`before\` parameter set to ${SIG}.` };
+    expect(heliusContinueFrom(JSON.stringify(msg))).toBe(SIG);
+    expect(heliusContinueFrom('{"error":"Too many requests"}')).toBeNull();
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      urls.push(url);
+      return urls.length === 1
+        ? Promise.resolve(new Response(JSON.stringify(msg), { status: 404 }))
+        : ok([{ signature: "a", timestamp: 1, fee: 0, feePayer: "W" }]);
+    });
+    const txs = await heliusSwaps("W");
+    expect(txs).toHaveLength(1);
+    expect(urls[1]).toContain(`before=${SIG}`);
+  });
+
+  it("still fails on other Helius errors", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response('{"error":"Too many requests"}', { status: 429 })));
+    await expect(heliusSwaps("W")).rejects.toThrow("status 429");
   });
 
   it("maps the top 100 to Solana mints", async () => {
