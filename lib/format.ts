@@ -15,9 +15,10 @@ export function pct(v: number, digits = 2): string {
 export function usd(v: number): string {
   const a = Math.abs(v);
   const sign = v < 0 ? "−" : "";
-  if (a >= 1e9) return `${sign}$${(a / 1e9).toFixed(1)}B`;
-  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(1)}M`;
-  if (a >= 1e3) return `${sign}$${(a / 1e3).toFixed(1)}K`;
+  // Pick the unit after rounding, so 999,990 shows as $1.0M rather than $1000.0K.
+  if (Number((a / 1e6).toFixed(1)) >= 1000) return `${sign}$${(a / 1e9).toFixed(1)}B`;
+  if (Number((a / 1e3).toFixed(1)) >= 1000) return `${sign}$${(a / 1e6).toFixed(1)}M`;
+  if (Number(a.toFixed(2)) >= 1000) return `${sign}$${(a / 1e3).toFixed(1)}K`;
   if (a >= 1) return `${sign}$${a.toFixed(2)}`;
   if (a === 0) return "$0";
   return `${sign}<$1`;
@@ -42,3 +43,8 @@ export function hourLabel(h: number): string {
 }
 
 export const share = (v: number) => `${Math.round(v * 100)}%`;
+
+/** "12.3 times", capped at "over 100 times". For ratios of 1 or more. */
+export function times(r: number): string {
+  return r >= 100 ? "over 100 times" : `${r.toFixed(1)} times`;
+}

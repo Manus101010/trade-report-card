@@ -20,6 +20,10 @@ describe("format", () => {
     expect(usd(2_500_000)).toBe("$2.5M");
     expect(usd(-12.5)).toBe("−$12.50");
     expect(usd(0.004)).toBe("<$1");
+    expect(usd(999.996)).toBe("$1.0K");
+    expect(usd(999_990)).toBe("$1.0M");
+    expect(usd(-999_960_000)).toBe("−$1.0B");
+    expect(usd(999.99)).toBe("$999.99");
     expect(share(0.16999)).toBe("17%");
   });
   it("formats durations and hours", () => {
@@ -61,6 +65,22 @@ describe("sample report and tiles", () => {
     const all = JSON.stringify({ tiles, risk });
     expect(all).not.toMatch(/[–—]/);
     expect(all.toLowerCase()).not.toMatch(/you should|buy now|sell now/);
+  });
+});
+
+describe("average win vs loss wording", () => {
+  const pnl = (vals: number[]) => ({ data: { attributes: { token_stats: vals.map((v, i) => ({ address: `t${i}`, realized_pnl_usd: v })) } } });
+  const detail = (vals: number[]) =>
+    tilesFor(buildReport({ wallet: "W", txs: [], pnlJson: pnl(vals), executionValues: [], top100Mints: new Set(), sol: [], btc: [], timeZone: "UTC" })).tiles[2];
+  it("says how many times bigger wins are when wins are larger", () => {
+    expect(detail([300, -100]).detail).toBe("Per token, realised. Wins average 3.0 times the size of losses.");
+    expect(detail([50_000, -1]).detail).toBe("Per token, realised. Wins average over 100 times the size of losses.");
+  });
+  it("turns the ratio round when losses are larger, instead of showing 0.0 times", () => {
+    const t = detail([1, -400]);
+    expect(t.value).toBe("$1.00 vs $400.00");
+    expect(t.detail).toBe("Per token, realised. Losses average over 100 times the size of wins.");
+    expect(detail([100, -250]).detail).toBe("Per token, realised. Losses average 2.5 times the size of wins.");
   });
 });
 

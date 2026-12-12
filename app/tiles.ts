@@ -1,5 +1,5 @@
 import type { Report } from "@/lib/data/report";
-import { duration, hourLabel, pct, share, usd } from "@/lib/format";
+import { duration, hourLabel, pct, share, times, usd } from "@/lib/format";
 
 export interface Tile {
   title: string;
@@ -32,7 +32,11 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
     : {
         title: "Average win vs average loss",
         value: `${wl.avgWinUsd === null ? "none" : usd(wl.avgWinUsd)} vs ${wl.avgLossUsd === null ? "none" : usd(wl.avgLossUsd)}`,
-        detail: wl.ratio === null ? "Per token, realised profit and loss." : `Per token, realised. Wins average ${wl.ratio >= 100 ? "over 100" : wl.ratio.toFixed(1)} times the size of losses.`,
+        detail: wl.ratio === null
+          ? "Per token, realised profit and loss."
+          : wl.ratio >= 1
+            ? `Per token, realised. Wins average ${times(wl.ratio)} the size of losses.`
+            : `Per token, realised. Losses average ${times(1 / wl.ratio)} the size of wins.`,
       };
 
   const hold: Tile = r.hold.medianSeconds === null
