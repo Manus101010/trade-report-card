@@ -47,9 +47,9 @@ describe("sample report and tiles", () => {
   const r = sampleReport("Australia/Sydney");
   it("builds the fixture wallet report", () => {
     expect(r.swaps).toBe(118);
-    expect(r.tokens).toBe(100);
+    expect(r.tokens).toBe(99);
     expect(r.execution.priced).toBe(7);
-    expect(r.winRate.rate).toBeCloseTo(82 / 92);
+    expect(r.winRate.rate).toBeCloseTo(81 / 91);
     expect(r.risk?.symbol).toBe("MSTRx");
     expect(r.hold.medianSeconds).toBeNull();
   });
@@ -58,8 +58,8 @@ describe("sample report and tiles", () => {
     expect(tiles).toHaveLength(6);
     expect(tiles[0].value).toBe("0.07% worse");
     expect(tiles[1].value).toBe("89%");
-    expect(tiles[1].detail).toBe("82 of 92 tokens closed with a realised profit.");
-    expect(tiles[2].value).toBe("$33.5K vs <$1");
+    expect(tiles[1].detail).toBe("81 of 91 tokens closed with a realised profit.");
+    expect(tiles[2].value).toBe("$34.0K vs <$1");
     expect(tiles[3].empty).toBe(true);
     expect(risk).toBe("Largest single token: MSTRx at 17% of traded volume ($493.1K of $2.9M).");
     const all = JSON.stringify({ tiles, risk });

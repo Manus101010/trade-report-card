@@ -1,4 +1,4 @@
-import type { TokenStat } from "./types";
+import { QUOTE_MINTS, type TokenStat } from "./types";
 
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;
@@ -20,6 +20,15 @@ export function tokenStatsFromCg(json: any): TokenStat[] {
     buyCount: num(r.total_buy_count) ?? 0,
     sellCount: num(r.total_sell_count) ?? 0,
   }));
+}
+
+/**
+ * Drop SOL, USDC and USDT rows. They are the money the wallet trades with, not positions: the rest
+ * of the report treats them as quote assets, and a stablecoin's "profit" is peg noise. Left in,
+ * they count as wins or losses and can top the volume share line.
+ */
+export function tradedTokens(stats: TokenStat[]): TokenStat[] {
+  return stats.filter((s) => !QUOTE_MINTS.has(s.address));
 }
 
 /** Tile 2. Share of tokens with a realised profit, among tokens with a realised result. */

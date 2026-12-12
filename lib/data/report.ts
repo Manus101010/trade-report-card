@@ -1,6 +1,6 @@
 import {
   avgWinLoss, bestWorstHour, closedLots, executionQuality, largestVolumeShare, longTailVsMajors,
-  parseSwaps, tokenStatsFromCg, typicalHold, winRate, type HeliusTx, type PriceSeries,
+  parseSwaps, tokenStatsFromCg, tradedTokens, typicalHold, winRate, type HeliusTx, type PriceSeries,
 } from "@/lib/stats";
 
 export interface ReportInputs {
@@ -20,7 +20,7 @@ export type Report = ReturnType<typeof buildReport>;
 /** Combine raw inputs into the numbers the page shows. Pure. */
 export function buildReport(i: ReportInputs) {
   const swaps = parseSwaps(i.txs, i.wallet);
-  const stats = tokenStatsFromCg(i.pnlJson);
+  const stats = tradedTokens(tokenStatsFromCg(i.pnlJson));
   const lots = closedLots(swaps);
   const hours = bestWorstHour(lots, i.timeZone);
   return {
