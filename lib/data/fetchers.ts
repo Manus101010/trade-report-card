@@ -15,13 +15,30 @@ async function getJson(url: string, headers: Record<string, string>, label: stri
 export const cg = (path: string, revalidate?: number) =>
   getJson(`${CG}${path}`, { "x-cg-pro-api-key": process.env.COINGECKO_API_KEY ?? "" }, `CoinGecko ${path.split("?")[0]}`, revalidate);
 
+/**
+ * When a type filter finds no match in the stretch of history Helius searched, it answers with an
+ * error (status 404) that names the signature to continue from, instead of an empty page.
+ * Returns that signature, or null if the error is anything else.
+ */
+export function heliusContinueFrom(body: string): string | null {
+  const m = /set to\s+`?([1-9A-HJ-NP-Za-km-z]{32,100})/.exec(body);
+  return m ? m[1] : null;
+}
+
 /** Up to `pages` pages of 100 swap transactions, newest first. */
 export async function heliusSwaps(wallet: string, pages = 5): Promise<HeliusTx[]> {
   const out: HeliusTx[] = [];
   let before = "";
   for (let p = 0; p < pages; p++) {
     const url = `https://api.helius.xyz/v0/addresses/${wallet}/transactions?api-key=${process.env.HELIUS_API_KEY}&type=SWAP&limit=100${before ? `&before=${before}` : ""}`;
-    const page: HeliusTx[] = await getJson(url, {}, "Helius swaps", 600);
+    const res = await fetch(url, { headers: { accept: "application/json" }, next: { revalidate: 600 } } as RequestInit);
+    if (!res.ok) {
+      const next = heliusContinueFrom(await res.text().catch(() => ""));
+      if (!next || next === before) throw new Error(`Helius swaps failed with status ${res.status}`);
+      before = next; // no swaps in that stretch, keep searching older history
+      continue;
+    }
+    const page: HeliusTx[] = await res.json();
     if (!page.length) break;
     out.push(...page);
     before = page[page.length - 1].signature;
