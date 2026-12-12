@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  USDC, WSOL, avgWinLoss, bestWorstHour, closedLots, executionQuality, hourOf, largestVolumeShare,
+  USDC, USDT, WSOL, avgWinLoss, bestWorstHour, closedLots, executionQuality, hourOf, largestVolumeShare,
   longTailVsMajors, lotUsdReturnPct, median, parseSwap, parseSwaps, pickCandle, priceAt,
-  seriesReturnPct, tokenStatsFromCg, typicalHold, vsMarketPct, winRate,
+  seriesReturnPct, tokenStatsFromCg, tradedTokens, typicalHold, vsMarketPct, winRate,
   type Candle, type ClosedLot, type HeliusTx, type PriceSeries, type Swap, type TokenStat,
 } from "../index";
 
@@ -128,6 +128,14 @@ describe("win rate, average win and loss, risk", () => {
   it("finds the largest share of volume", () => {
     expect(largestVolumeShare(stats)).toMatchObject({ symbol: "BIG", volumeUsd: 500, totalUsd: 950, share: 500 / 950 });
     expect(largestVolumeShare([])).toBeNull();
+  });
+
+  it("leaves SOL, USDC and USDT out of the traded tokens", () => {
+    const quoteRows = [WSOL, USDC, USDT].map((address) => stat({ address, realizedPnlUsd: 3, buyUsd: 9000, sellUsd: 9000 }));
+    const kept = tradedTokens([...quoteRows, ...stats]);
+    expect(kept).toEqual(stats);
+    expect(winRate(kept)).toEqual({ wins: 2, losses: 1, rate: 2 / 3 });
+    expect(largestVolumeShare(kept)?.symbol).toBe("BIG");
   });
 });
 
@@ -259,6 +267,17 @@ describe("fixture wallet DrCGQYmx", () => {
     expect(risk.symbol).toBe("MSTRx");
     expect(risk.volumeUsd).toBeCloseTo(493065.866688919, 4);
     expect(risk.share).toBeCloseTo(0.169999738, 8);
+  });
+
+  it("PnL tiles without the USDT row (quote assets are not positions)", () => {
+    const traded = tradedTokens(stats);
+    expect(traded).toHaveLength(99);
+    expect(winRate(traded)).toEqual({ wins: 81, losses: 10, rate: 81 / 91 });
+    expect(avgWinLoss(traded).avgWinUsd).toBeCloseTo(33959.793089662, 4);
+    const risk = largestVolumeShare(traded)!;
+    expect(risk.symbol).toBe("MSTRx");
+    expect(risk.totalUsd).toBeCloseTo(2879020.268800211, 4);
+    expect(risk.share).toBeCloseTo(0.171261686, 8);
   });
 
   it("has no closed lots, so hold time, hours and long tail show not enough data", () => {
