@@ -17,7 +17,10 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
     ? { title: "Execution vs market", value: NED, detail: "No swaps could be matched to a minute candle.", empty: true }
     : {
         title: "Execution vs market",
-        value: `${Math.abs(e.avgPct).toFixed(2)}% ${e.avgPct >= 0 ? "better" : "worse"}`,
+        // Under 0.005% rounds to 0.00%, so "0.00% worse" would read oddly: say in line instead.
+        value: Math.abs(e.avgPct) < 0.005
+          ? "In line with market"
+          : `${Math.abs(e.avgPct).toFixed(2)}% ${e.avgPct > 0 ? "better" : "worse"}`,
         detail: `Average of ${e.priced} recent swaps against the pool's minute candle.${e.notEnoughData ? ` ${e.notEnoughData} had no candle nearby.` : ""}`,
       };
 
