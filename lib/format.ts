@@ -42,7 +42,16 @@ export function hourLabel(h: number): string {
   return `${n}${suffix}`;
 }
 
-export const share = (v: number) => `${Math.round(v * 100)}%`;
+/** Whole percent. Only exactly 0 or 1 shows as 0% or 100%: 199 wins of 200 reads 99%, not 100%. */
+export function share(v: number): string {
+  let n = Math.round(v * 100);
+  if (n >= 100 && v < 1) n = 99;
+  if (n <= 0 && v > 0) n = 1;
+  return `${n}%`;
+}
+
+/** "1 swap", "3 swaps". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** "12.3 times", capped at "over 100 times". For ratios of 1 or more. */
 export function times(r: number): string {
