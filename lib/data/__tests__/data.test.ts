@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/lib/format";
 import { buildReport, lotRange } from "../report";
 import { sampleReport, SAMPLE_WALLET } from "../sample";
-import { heliusContinueFrom, heliusSwaps, mapLimit, priceSwaps, top100Mints, walletPnl } from "../fetchers";
+import { heliusContinueFrom, heliusSwaps, mapLimit, pickPool, priceSwaps, top100Mints, walletPnl } from "../fetchers";
 import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
 import { tilesFor } from "@/app/tiles";
 
@@ -143,6 +143,32 @@ describe("live fetchers with a mocked network", () => {
     expect(out[1]).toBeNull();
     expect(out[2]).toBeNull();
     expect(calls.filter((u) => u.includes("/tokens/"))).toHaveLength(1);
+  });
+
+  it("picks a pool whichever side the token sits on", () => {
+    const TOK = "Tok1111111111111111111111111111111111111111";
+    const pool = (address: string, base: string, quote: string) =>
+      ({ attributes: { address }, relationships: { base_token: { data: { id: `solana_${base}` } }, quote_token: { data: { id: `solana_${quote}` } } } });
+    const pools = [pool("USDCPOOL", TOK, USDC), pool("SOLBASE", WSOL, TOK), pool("SOLQUOTE", TOK, WSOL)];
+    expect(pickPool(pools, TOK, USDC)).toEqual({ address: "USDCPOOL", side: "base" });
+    expect(pickPool(pools, TOK, WSOL)).toEqual({ address: "SOLBASE", side: "quote" });
+    expect(pickPool([pool("X", "Other", WSOL)], TOK, WSOL)).toBeNull();
+    expect(pickPool([], TOK, WSOL)).toBeNull();
+  });
+
+  it("asks for the token's side when it is the pool's quote", async () => {
+    const TOK = "Tok1111111111111111111111111111111111111111";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      calls.push(url);
+      if (url.includes("/tokens/")) return ok({ data: [
+        { attributes: { address: "SOLBASE" }, relationships: { base_token: { data: { id: `solana_${WSOL}` } }, quote_token: { data: { id: `solana_${TOK}` } } } },
+      ] });
+      if (url.includes("/pools/SOLBASE/") && url.includes("token=quote")) return ok({ data: { attributes: { ohlcv_list: [[600, 1, 1, 1, 10, 0]] } } });
+      return Promise.resolve(new Response("{}", { status: 500 }));
+    });
+    const out = await priceSwaps([{ sig: "a", ts: 630, token: TOK, quote: WSOL, side: "buy", quoteAmount: 98, tokenAmount: 10 }]);
+    expect(out[0]).toBeCloseTo(2);
   });
 
   it("pages wallet PnL until every token is in", async () => {

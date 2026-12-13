@@ -91,6 +91,23 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Pr
   return out;
 }
 
+/**
+ * From a token's pools (as listed by CoinGecko, main pool first), the first pool that pairs the
+ * token with the swap's quote asset. The token may be the pool's base or its quote (a SOL/TOKEN
+ * pool lists SOL as base), so the side is returned for the OHLCV call. null if no pool pairs them.
+ */
+export function pickPool(pools: any[], token: string, quote: string): { address: string; side: "base" | "quote" } | null {
+  const id = (p: any, k: string) => p?.relationships?.[k]?.data?.id;
+  for (const p of pools) {
+    const address = p?.attributes?.address;
+    if (!address) continue;
+    const base = id(p, "base_token"), q = id(p, "quote_token");
+    if (q === `solana_${quote}` && base !== `solana_${quote}` && (!base || base === `solana_${token}`)) return { address, side: "base" };
+    if (base === `solana_${quote}` && q === `solana_${token}`) return { address, side: "quote" };
+  }
+  return null;
+}
+
 /** Price the most recent `max` swaps against their pool's minute candle. null where not enough data. */
 export async function priceSwaps(swaps: Swap[], max = 20): Promise<(number | null)[]> {
   const recent = swaps.slice(-max);
@@ -100,15 +117,15 @@ export async function priceSwaps(swaps: Swap[], max = 20): Promise<(number | nul
     if (!poolCache.has(token)) poolCache.set(token, cg(`/onchain/networks/solana/tokens/${token}/pools`, 86400)
       .then((j: any) => j.data ?? [])
       .catch(() => []));
-    const pools = await poolCache.get(token)!;
-    return pools.find((p: any) => p.relationships?.quote_token?.data?.id === `solana_${quote}`)?.attributes?.address ?? null;
+    return pickPool(await poolCache.get(token)!, token, quote);
   };
   return mapLimit(recent, 5, async (s) => {
     try {
       const pool = await poolFor(s.token, s.quote);
       if (!pool) return null;
       const minute = Math.floor(s.ts / 60) * 60;
-      const j: any = await cg(`/onchain/networks/solana/pools/${pool}/ohlcv/minute?aggregate=1&limit=30&currency=token&before_timestamp=${minute + 60}`, 86400);
+      // token=base|quote asks for the traded token's price in the other token, whichever side it sits on.
+      const j: any = await cg(`/onchain/networks/solana/pools/${pool.address}/ohlcv/minute?aggregate=1&limit=30&currency=token&token=${pool.side}&before_timestamp=${minute + 60}`, 86400);
       const picked = pickCandle((j.data?.attributes?.ohlcv_list ?? []) as Candle[], s.ts);
       return picked ? vsMarketPct(s, picked.candle[4]) : null;
     } catch { return null; }
