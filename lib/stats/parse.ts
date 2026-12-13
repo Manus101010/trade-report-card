@@ -3,6 +3,7 @@ import { QUOTE_MINTS, WSOL, type Swap } from "./types";
 // Minimal shape of a Helius enhanced transaction that we read.
 export interface HeliusTx {
   signature: string;
+  slot?: number;
   timestamp: number;
   fee: number;
   feePayer: string;
@@ -65,15 +66,20 @@ export function parseSwap(tx: HeliusTx, wallet: string): Swap | null {
   };
 }
 
-/** Parse, drop duplicates, and sort oldest first. */
+/**
+ * Parse, drop duplicates, and sort oldest first. Block times are whole seconds and a second
+ * holds two or three slots, so a buy and a quick sell can share a timestamp. Ties are broken by
+ * slot, then by input position reversed (Helius lists newest first, also within a slot), so a
+ * same second sell is not placed before the buy it closes.
+ */
 export function parseSwaps(txs: HeliusTx[], wallet: string): Swap[] {
   const seen = new Set<string>();
-  const out: Swap[] = [];
-  for (const tx of txs) {
-    if (seen.has(tx.signature)) continue;
+  const out: { s: Swap; slot: number; i: number }[] = [];
+  txs.forEach((tx, i) => {
+    if (seen.has(tx.signature)) return;
     seen.add(tx.signature);
     const s = parseSwap(tx, wallet);
-    if (s) out.push(s);
-  }
-  return out.sort((x, y) => x.ts - y.ts);
+    if (s) out.push({ s, slot: tx.slot ?? 0, i });
+  });
+  return out.sort((x, y) => x.s.ts - y.s.ts || x.slot - y.slot || y.i - x.i).map((o) => o.s);
 }
