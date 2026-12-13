@@ -68,3 +68,22 @@ describe("valueFontSize", () => {
     expect(valueFontSize("x".repeat(31))).toBe(22);
   });
 });
+
+describe("share and count wording", async () => {
+  const { share, plural } = await import("@/lib/format");
+  it("only shows 0% or 100% when exact", () => {
+    expect(share(199 / 200)).toBe("99%");
+    expect(share(1)).toBe("100%");
+    expect(share(1 / 300)).toBe("1%");
+    expect(share(0)).toBe("0%");
+    expect(share(0.894)).toBe("89%");
+  });
+  it("uses singular for one", () => {
+    expect(plural(1, "token")).toBe("1 token");
+    expect(plural(2, "token")).toBe("2 tokens");
+    const base = sampleReport("UTC");
+    const t = tilesFor({ ...base, execution: { avgPct: 0.2, priced: 1, notEnoughData: 0 }, winRate: { wins: 1, losses: 0, rate: 1 } }).tiles;
+    expect(t[0].detail).toBe("Average of 1 recent swap against the pool's minute candle.");
+    expect(t[1].detail).toBe("1 of 1 token closed with a realised profit.");
+  });
+});

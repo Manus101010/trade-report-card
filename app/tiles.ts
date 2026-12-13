@@ -1,5 +1,5 @@
 import type { Report } from "@/lib/data/report";
-import { duration, hourLabel, pct, share, times, usd } from "@/lib/format";
+import { duration, hourLabel, pct, plural, share, times, usd } from "@/lib/format";
 
 export interface Tile {
   title: string;
@@ -21,13 +21,13 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
         value: Math.abs(e.avgPct) < 0.005
           ? "In line with market"
           : `${Math.abs(e.avgPct).toFixed(2)}% ${e.avgPct > 0 ? "better" : "worse"}`,
-        detail: `Average of ${e.priced} recent swaps against the pool's minute candle.${e.notEnoughData ? ` ${e.notEnoughData} had no candle nearby.` : ""}`,
+        detail: `Average of ${plural(e.priced, "recent swap")} against the pool's minute candle.${e.notEnoughData ? ` ${e.notEnoughData} had no candle nearby.` : ""}`,
       };
 
   const w = r.winRate;
   const win: Tile = w.rate === null
     ? { title: "Win rate", value: NED, detail: "No tokens with a realised result yet.", empty: true }
-    : { title: "Win rate", value: share(w.rate), detail: `${w.wins} of ${w.wins + w.losses} tokens closed with a realised profit.` };
+    : { title: "Win rate", value: share(w.rate), detail: `${w.wins} of ${plural(w.wins + w.losses, "token")} closed with a realised profit.` };
 
   const wl = r.winLoss;
   const winLoss: Tile = wl.avgWinUsd === null && wl.avgLossUsd === null
@@ -44,7 +44,7 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
 
   const hold: Tile = r.hold.medianSeconds === null
     ? { title: "Typical hold time", value: NED, detail: "No matched buys and sells in recent swaps.", empty: true }
-    : { title: "Typical hold time", value: duration(r.hold.medianSeconds), detail: `Median across ${r.hold.lots} closed positions.` };
+    : { title: "Typical hold time", value: duration(r.hold.medianSeconds), detail: `Median across ${plural(r.hold.lots, "closed position")}.` };
 
   const { best, worst } = r.hours;
   const hours: Tile = !best || !worst
@@ -61,7 +61,7 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
     : {
         title: "Long tail vs majors",
         value: `${pct(lt.longTailAvgPct, 1)} vs SOL ${pct(lt.solAvgPct, 1)}`,
-        detail: `Average return on ${lt.lots} positions outside the CoinGecko top 100. BTC over the same periods: ${pct(lt.btcAvgPct, 1)}.`,
+        detail: `Average return on ${plural(lt.lots, "position")} outside the CoinGecko top 100. BTC over the same periods: ${pct(lt.btcAvgPct, 1)}.`,
       };
 
   const risk = r.risk
