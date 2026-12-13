@@ -53,6 +53,20 @@ describe("parseSwap", () => {
       { mint: TOK, tokenAmount: 1, fromUserAccount: "W" }, { mint: USDC, tokenAmount: 1, toUserAccount: "W" }] });
     expect(parseSwaps([mk("b", 20), mk("a", 10), mk("b", 20)], "W").map((s) => s.sig)).toEqual(["a", "b"]);
   });
+
+  it("keeps a buy before a sell in the same second, by slot or by Helius newest first order", () => {
+    const leg = (side: "buy" | "sell") => side === "buy"
+      ? [{ mint: TOK, tokenAmount: 10, toUserAccount: "W" }, { mint: USDC, tokenAmount: 10, fromUserAccount: "W" }]
+      : [{ mint: TOK, tokenAmount: 10, fromUserAccount: "W" }, { mint: USDC, tokenAmount: 12, toUserAccount: "W" }];
+    const mk = (sig: string, side: "buy" | "sell", slot?: number): HeliusTx => ({ ...base, signature: sig, timestamp: 50, slot, tokenTransfers: leg(side) });
+    // Slots say the buy came first, even if the input lists it first.
+    expect(parseSwaps([mk("b", "buy", 7), mk("s", "sell", 8)], "W").map((s) => s.sig)).toEqual(["b", "s"]);
+    // Same slot: Helius lists newest first, so the later listed transaction is the older one.
+    const swaps = parseSwaps([mk("s", "sell", 7), mk("b", "buy", 7)], "W");
+    expect(swaps.map((s) => s.sig)).toEqual(["b", "s"]);
+    expect(closedLots(swaps)).toHaveLength(1);
+    expect(closedLots(swaps)[0].returnPct).toBeCloseTo(20);
+  });
 });
 
 describe("parseSwap token account rent", () => {
