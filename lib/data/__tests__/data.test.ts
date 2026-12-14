@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/lib/format";
 import { buildReport, lotRange } from "../report";
 import { sampleReport, SAMPLE_WALLET } from "../sample";
-import { heliusContinueFrom, heliusSwaps, mapLimit, pickPool, priceSwaps, top100Mints, walletPnl } from "../fetchers";
+import { heliusContinueFrom, heliusSwaps, mapLimit, pickPool, priceRange, priceSwaps, rangeWindows, top100Mints, walletPnl } from "../fetchers";
 import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
 import { tilesFor } from "@/app/tiles";
 
@@ -241,5 +241,31 @@ describe("live fetchers with a mocked network", () => {
       ? ok([{ id: "jupiter" }, { id: "bitcoin" }])
       : ok([{ id: "jupiter", platforms: { solana: "JUPmint" } }, { id: "bitcoin", platforms: {} }, { id: "other", platforms: { solana: "X" } }]));
     expect([...(await top100Mints())]).toEqual(["JUPmint"]);
+  });
+
+  it("splits long SOL and BTC ranges into hourly windows of at most 89 days", () => {
+    const D = 86400;
+    expect(rangeWindows(1000 * D, 1010 * D)).toEqual([{ from: 1000 * D - 3600, to: 1010 * D + 3600 }]);
+    const w = rangeWindows(1000 * D, 1200 * D);
+    expect(w.length).toBe(3);
+    expect(w.every((x) => x.to - x.from <= 89 * D)).toBe(true);
+    expect(w[0].to).toBe(1200 * D + 3600);
+    expect(w[2].from).toBe(1000 * D - 3600);
+    for (let i = 1; i < w.length; i++) expect(w[i].to).toBe(w[i - 1].from);
+    // Past 4 hourly windows, the older rest is one daily window padded by a day.
+    const long = rangeWindows(0, 1000 * D);
+    expect(long.length).toBe(5);
+    expect(long[4]).toEqual({ from: -3600 - D, to: long[3].from });
+  });
+
+  it("merges price windows into one sorted series without duplicates", async () => {
+    const D = 86400;
+    vi.stubGlobal("fetch", (url: string) => {
+      const from = Number(/from=(-?\d+)/.exec(url)![1]);
+      return ok({ prices: [[from * 1000, 1], [(from + 3600) * 1000, 2]] });
+    });
+    const s = await priceRange("solana", 1000 * D, 1200 * D);
+    expect(s.length).toBe(6);
+    for (let i = 1; i < s.length; i++) expect(s[i][0]).toBeGreaterThan(s[i - 1][0]);
   });
 });
