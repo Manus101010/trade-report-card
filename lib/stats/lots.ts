@@ -53,3 +53,27 @@ export function median(values: number[]): number | null {
 export function typicalHold(lots: ClosedLot[]) {
   return { medianSeconds: median(lots.map((l) => l.sellTs - l.buyTs)), lots: lots.length };
 }
+
+/**
+ * Merge lots that come from the same buy into one closed position. A buy sold in several parts
+ * gives one lot per sell; counted as they are, one position sold in ten parts would count as ten
+ * "closed positions" and outweigh the rest in hold time, best hour and long tail. The merged
+ * position uses quantity weighted averages for sell price and sell time, so its return is exact
+ * and its hold time is the average time each token was held. Only the sold part is included.
+ */
+export function closedPositions(lots: ClosedLot[]): ClosedLot[] {
+  const groups = new Map<string, ClosedLot[]>();
+  for (const l of lots) {
+    const key = `${l.token}|${l.quote}|${l.buyTs}|${l.buyPrice}`;
+    const g = groups.get(key);
+    if (g) g.push(l); else groups.set(key, [l]);
+  }
+  return [...groups.values()].map((g) => {
+    if (g.length === 1) return g[0];
+    const qty = g.reduce((a, l) => a + l.qty, 0);
+    const sellPrice = g.reduce((a, l) => a + l.sellPrice * l.qty, 0) / qty;
+    const sellTs = Math.round(g.reduce((a, l) => a + l.sellTs * l.qty, 0) / qty);
+    const { token, quote, buyTs, buyPrice } = g[0];
+    return { token, quote, qty, buyTs, sellTs, buyPrice, sellPrice, returnPct: ((sellPrice - buyPrice) / buyPrice) * 100 };
+  });
+}

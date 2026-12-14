@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  USDC, USDT, WSOL, avgWinLoss, bestWorstHour, closedLots, executionQuality, hourOf, largestVolumeShare,
+  USDC, USDT, WSOL, avgWinLoss, bestWorstHour, closedLots, closedPositions, executionQuality, hourOf, largestVolumeShare,
   longTailVsMajors, lotUsdReturnPct, median, parseSwap, parseSwaps, pickCandle, priceAt,
   seriesReturnPct, tokenStatsFromCg, tradedTokens, typicalHold, vsMarketPct, winRate,
   type Candle, type ClosedLot, type HeliusTx, type PriceSeries, type Swap, type TokenStat,
@@ -163,6 +163,31 @@ describe("closed lots and hold time", () => {
     expect(lots).toHaveLength(2);
     expect(lots[0]).toMatchObject({ qty: 10, buyTs: 0, sellTs: 400, buyPrice: 1, sellPrice: 3, returnPct: 200 });
     expect(lots[1]).toMatchObject({ qty: 5, buyTs: 100, buyPrice: 2, returnPct: 50 });
+  });
+
+  it("merges a buy sold in parts into one position with weighted sell price and time", () => {
+    const lots = closedLots([
+      swap({ ts: 0, side: "buy", tokenAmount: 10, quoteAmount: 10 }),
+      swap({ ts: 100, side: "sell", tokenAmount: 2, quoteAmount: 4 }),
+      swap({ ts: 400, side: "sell", tokenAmount: 8, quoteAmount: 8 }),
+      swap({ ts: 500, side: "buy", tokenAmount: 5, quoteAmount: 5 }),
+      swap({ ts: 600, side: "sell", tokenAmount: 5, quoteAmount: 10 }),
+    ]);
+    expect(lots).toHaveLength(3);
+    const pos = closedPositions(lots);
+    expect(pos).toHaveLength(2);
+    // 2 tokens sold at 2 and 8 at 1: sell price 1.2, return 20%, average sell time 340.
+    expect(pos[0]).toMatchObject({ qty: 10, buyTs: 0, sellTs: 340, buyPrice: 1 });
+    expect(pos[0].sellPrice).toBeCloseTo(1.2);
+    expect(pos[0].returnPct).toBeCloseTo(20);
+    expect(pos[1]).toEqual(lots[2]);
+    expect(typicalHold(pos)).toEqual({ medianSeconds: 220, lots: 2 });
+  });
+
+  it("keeps buys of different tokens or quotes apart when merging", () => {
+    const lots = [lot({ token: "A", quote: WSOL, buyTs: 0, sellTs: 10 }), lot({ token: "B", buyTs: 0, sellTs: 20 }), lot({ token: "A", quote: USDC, buyTs: 0, sellTs: 30 })];
+    expect(closedPositions(lots)).toEqual(lots);
+    expect(closedPositions([])).toEqual([]);
   });
 
   it("ignores sells with no earlier buy and keeps quotes separate", () => {
