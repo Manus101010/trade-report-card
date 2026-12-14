@@ -144,9 +144,36 @@ export async function top100Mints(): Promise<Set<string>> {
   return mints;
 }
 
+const DAY = 86400;
+/** market_chart/range gives hourly prices for windows up to 90 days and daily prices beyond that. */
+const HOURLY_WINDOW = 89 * DAY;
+
+/**
+ * Split [from, to] into windows of at most 89 days, newest first, so each call returns hourly
+ * prices. A position held for minutes compared against daily SOL and BTC prices would read 0%,
+ * and positions opened before the first daily point would be dropped. After `maxHourly` windows
+ * the older rest is one window (daily prices, padded by a day so its first point is not late).
+ */
+export function rangeWindows(from: number, to: number, maxHourly = 4): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  let end = to + HOUR;
+  const start = from - HOUR;
+  while (end > start) {
+    if (out.length === maxHourly) { out.push({ from: start - DAY, to: end }); break; }
+    const begin = Math.max(start, end - HOURLY_WINDOW);
+    out.push({ from: begin, to: end });
+    end = begin;
+  }
+  return out;
+}
+
+/** USD price series for SOL or BTC over [from, to], merged from hourly windows, oldest first. */
 export async function priceRange(id: "solana" | "bitcoin", from: number, to: number): Promise<PriceSeries> {
-  const j: any = await cg(`/coins/${id}/market_chart/range?vs_currency=usd&from=${from - HOUR}&to=${to + HOUR}`, HOUR);
-  return j.prices ?? [];
+  const parts = await Promise.all(rangeWindows(from, to).map((w) =>
+    cg(`/coins/${id}/market_chart/range?vs_currency=usd&from=${w.from}&to=${w.to}`, HOUR).then((j: any) => (j.prices ?? []) as PriceSeries)));
+  const byTime = new Map<number, number>();
+  for (const p of parts.flat()) byTime.set(p[0], p[1]);
+  return [...byTime].sort((a, b) => a[0] - b[0]);
 }
 
 export { parseSwaps };
