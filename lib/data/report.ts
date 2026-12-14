@@ -1,5 +1,5 @@
 import {
-  avgWinLoss, bestWorstHour, closedLots, executionQuality, largestVolumeShare, longTailVsMajors,
+  avgWinLoss, bestWorstHour, closedLots, closedPositions, executionQuality, largestVolumeShare, longTailVsMajors,
   parseSwaps, tokenStatsFromCg, tradedTokens, typicalHold, winRate, type HeliusTx, type PriceSeries,
 } from "@/lib/stats";
 
@@ -21,7 +21,8 @@ export type Report = ReturnType<typeof buildReport>;
 export function buildReport(i: ReportInputs) {
   const swaps = parseSwaps(i.txs, i.wallet);
   const stats = tradedTokens(tokenStatsFromCg(i.pnlJson));
-  const lots = closedLots(swaps);
+  // One entry per buy, so a position sold in parts counts once.
+  const lots = closedPositions(closedLots(swaps));
   const hours = bestWorstHour(lots, i.timeZone);
   return {
     wallet: i.wallet,
