@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardFor, shortWallet, valueFontSize } from "@/app/card";
-import { tilesFor } from "@/app/tiles";
+import { summaryLine, tilesFor } from "@/app/tiles";
 import { getReport } from "@/lib/data/get";
 import { sampleReport, SAMPLE_WALLET } from "@/lib/data/sample";
 
@@ -85,5 +85,12 @@ describe("share and count wording", async () => {
     const t = tilesFor({ ...base, execution: { avgPct: 0.2, priced: 1, notEnoughData: 0 }, winRate: { wins: 1, losses: 0, rate: 1 } }).tiles;
     expect(t[0].detail).toBe("Average of 1 recent swap against the pool's minute candle.");
     expect(t[1].detail).toBe("1 of 1 token closed with a realised profit.");
+  });
+});
+
+describe("summary line", () => {
+  it("uses singular counts and marks sample data", () => {
+    expect(summaryLine({ swaps: 1, tokens: 1 }, "live")).toBe("1 swap, 1 token");
+    expect(summaryLine({ swaps: 118, tokens: 99 }, "sample")).toBe("118 swaps, 99 tokens, sample data");
   });
 });
