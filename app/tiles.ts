@@ -70,3 +70,8 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
 
   return { tiles: [execution, win, winLoss, hold, hours, longTail], risk };
 }
+
+/** Line above the tiles: "118 swaps, 99 tokens, sample data". Singular for 1. */
+export function summaryLine(r: Pick<Report, "swaps" | "tokens">, source: "live" | "sample"): string {
+  return `${plural(r.swaps, "swap")}, ${plural(r.tokens, "token")}${source === "sample" ? ", sample data" : ""}`;
+}

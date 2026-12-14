@@ -5,7 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import type { Report } from "@/lib/data/report";
 import { isWallet } from "@/lib/format";
-import { tilesFor } from "./tiles";
+import { summaryLine, tilesFor } from "./tiles";
 
 const SAMPLE = "DrCGQYmxENb6xv5UhPzTU6TBKLifqmTvpZAhf7NA3UC4";
 
@@ -20,6 +20,9 @@ export default function Home() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const { publicKey } = useWallet();
   const lastKey = useRef<string | null>(null);
+  // Live reports can take up to a minute. Only the latest request may update the page, so a slow
+  // earlier wallet cannot replace the report for the wallet asked for last.
+  const requestId = useRef(0);
 
   // When a wallet connects, fill the input with its address and load the report once.
   useEffect(() => {
@@ -31,6 +34,7 @@ export default function Home() {
 
   async function load(address: string) {
     const w = address.trim();
+    const id = ++requestId.current;
     setWallet(w);
     if (!isWallet(w)) return setState({ kind: "error", message: "That does not look like a Solana wallet address." });
     setState({ kind: "loading" });
@@ -39,9 +43,11 @@ export default function Home() {
       const qs = `wallet=${encodeURIComponent(w)}&tz=${encodeURIComponent(tz)}`;
       const res = await fetch(`/api/report?${qs}`);
       const j = await res.json();
+      if (id !== requestId.current) return;
       if (!res.ok) return setState({ kind: "error", message: j.error ?? "Something went wrong." });
       setState({ kind: "done", report: j.report, source: j.source, cardUrl: `/api/card?${qs}` });
     } catch {
+      if (id !== requestId.current) return;
       setState({ kind: "error", message: "Could not reach the server. Check your connection and try again." });
     }
   }
@@ -131,7 +137,7 @@ function Results({ report, source, cardUrl }: { report: Report; source: "live" |
     <div>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-400">
         <span className="font-mono break-all">{report.wallet}</span>
-        <span>{report.swaps} swaps, {report.tokens} tokens{source === "sample" ? ", sample data" : ""}</span>
+        <span>{summaryLine(report, source)}</span>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map((t) => (
