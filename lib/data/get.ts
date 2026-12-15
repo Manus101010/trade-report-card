@@ -1,11 +1,33 @@
 // One place that turns a wallet into a report. Used by /api/report and /api/card.
-import { buildReport, lotRange, type Report } from "./report";
+import { buildReport, lotRange, type Report, type ReportInputs } from "./report";
 import { hasKeys, heliusSwaps, parseSwaps, priceRange, priceSwaps, top100Mints, walletPnl } from "./fetchers";
 import { SAMPLE_WALLET, sampleReport } from "./sample";
 
 export type GetReportResult =
   | { ok: true; source: "live" | "sample"; report: Report }
   | { ok: false; status: number; error: string };
+
+type Majors = Pick<ReportInputs, "top100Mints" | "sol" | "btc">;
+const NO_MAJORS: Majors = { top100Mints: new Set(), sol: [], btc: [] };
+
+/**
+ * Top 100 list plus SOL and BTC prices. Only the long tail tile uses them, so if any call fails
+ * that tile shows "Not enough data" and the other five still load. All or nothing: without the
+ * top 100 list every token would count as long tail, so the prices are dropped too.
+ */
+async function majorsData(range: { from: number; to: number }): Promise<Majors> {
+  try {
+    const [top100, sol, btc] = await Promise.all([
+      top100Mints(),
+      priceRange("solana", range.from, range.to),
+      priceRange("bitcoin", range.from, range.to),
+    ]);
+    return { top100Mints: top100, sol, btc };
+  } catch (e) {
+    console.error("Long tail tile skipped:", e instanceof Error ? e.message : "unknown error");
+    return NO_MAJORS;
+  }
+}
 
 export async function getReport(wallet: string, timeZone: string): Promise<GetReportResult> {
   if (!hasKeys()) {
@@ -16,13 +38,11 @@ export async function getReport(wallet: string, timeZone: string): Promise<GetRe
     const [txs, pnlJson] = await Promise.all([heliusSwaps(wallet), walletPnl(wallet)]);
     const swaps = parseSwaps(txs, wallet);
     const range = lotRange(txs, wallet);
-    const [executionValues, mints, sol, btc] = await Promise.all([
+    const [executionValues, majors] = await Promise.all([
       priceSwaps(swaps),
-      range ? top100Mints() : Promise.resolve(new Set<string>()),
-      range ? priceRange("solana", range.from, range.to) : Promise.resolve([]),
-      range ? priceRange("bitcoin", range.from, range.to) : Promise.resolve([]),
+      range ? majorsData(range) : Promise.resolve(NO_MAJORS),
     ]);
-    const report = buildReport({ wallet, txs, pnlJson, executionValues, top100Mints: mints, sol, btc, timeZone });
+    const report = buildReport({ wallet, txs, pnlJson, executionValues, ...majors, timeZone });
     return { ok: true, source: "live", report };
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";

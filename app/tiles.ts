@@ -57,7 +57,7 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
 
   const lt = r.longTail;
   const longTail: Tile = !lt
-    ? { title: "Long tail vs majors", value: NED, detail: "No closed positions in tokens outside the top 100.", empty: true }
+    ? { title: "Long tail vs majors", value: NED, detail: r.hold.lots ? "No closed positions outside the top 100 could be compared." : "No closed positions in tokens outside the top 100.", empty: true }
     : {
         title: "Long tail vs majors",
         value: `${pct(lt.longTailAvgPct, 1)} vs SOL ${pct(lt.solAvgPct, 1)}`,

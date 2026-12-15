@@ -1,5 +1,5 @@
 import type { Report } from "@/lib/data/report";
-import { tilesFor } from "./tiles";
+import { summaryLine, tilesFor } from "./tiles";
 
 export interface CardData {
   wallet: string;
@@ -26,7 +26,7 @@ export function cardFor(r: Report, source: "live" | "sample"): CardData {
   const { tiles, risk } = tilesFor(r);
   return {
     wallet: shortWallet(r.wallet),
-    subtitle: `${r.swaps} swaps, ${r.tokens} tokens${source === "sample" ? ", sample data" : ""}`,
+    subtitle: summaryLine(r, source),
     tiles: tiles.map((t) => ({ title: t.title, value: t.value, empty: Boolean(t.empty) })),
     risk,
     footer: "Data by CoinGecko API",
