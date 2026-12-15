@@ -24,14 +24,28 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
         detail: `Average of ${plural(e.priced, "recent swap")} against the pool's minute candle.${e.notEnoughData ? ` ${e.notEnoughData} had no candle nearby.` : ""}`,
       };
 
+  // Missing tokens are always the lowest results: the true win rate can only be the same or lower,
+  // and the average loss is not known. Say so rather than show a figure that is too good.
+  const missing = r.missingTokens;
+  const missingNote = `${plural(missing, "token")} with the lowest results ${missing === 1 ? "is" : "are"} missing from this data.`;
+
   const w = r.winRate;
   const win: Tile = w.rate === null
     ? { title: "Win rate", value: NED, detail: "No tokens with a realised result yet.", empty: true }
-    : { title: "Win rate", value: share(w.rate), detail: `${w.wins} of ${plural(w.wins + w.losses, "token")} closed with a realised profit.` };
+    : { title: "Win rate", value: missing ? `At most ${share(w.rate)}` : share(w.rate), detail: `${w.wins} of ${plural(w.wins + w.losses, "token")} closed with a realised profit.${missing ? ` ${missingNote}` : ""}` };
 
   const wl = r.winLoss;
   const winLoss: Tile = wl.avgWinUsd === null && wl.avgLossUsd === null
     ? { title: "Average win vs average loss", value: NED, detail: "No realised results yet.", empty: true }
+    : missing
+    ? {
+        title: "Average win vs average loss",
+        // With no loss seen yet, some wins may be missing too, so neither average is known.
+        ...(wl.avgWinUsd !== null && wl.avgLossUsd !== null
+          ? { value: `${usd(wl.avgWinUsd)} vs incomplete` }
+          : { value: NED, empty: true }),
+        detail: `Per token, realised. ${missingNote}`,
+      }
     : {
         title: "Average win vs average loss",
         value: `${wl.avgWinUsd === null ? "none" : usd(wl.avgWinUsd)} vs ${wl.avgLossUsd === null ? "none" : usd(wl.avgLossUsd)}`,
@@ -65,7 +79,7 @@ export function tilesFor(r: Report): { tiles: Tile[]; risk: string } {
       };
 
   const risk = r.risk
-    ? `Largest single token: ${r.risk.symbol || "unknown"} at ${share(r.risk.share)} of traded volume (${usd(r.risk.volumeUsd)} of ${usd(r.risk.totalUsd)}).`
+    ? `Largest single token: ${r.risk.symbol || "unknown"} at ${share(r.risk.share)} of traded volume (${usd(r.risk.volumeUsd)} of ${usd(r.risk.totalUsd)}).${missing ? ` ${plural(missing, "token")} not counted.` : ""}`
     : "Largest single token: not enough data.";
 
   return { tiles: [execution, win, winLoss, hold, hours, longTail], risk };

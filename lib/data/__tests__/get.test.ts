@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tilesFor } from "@/app/tiles";
 import { getReport } from "../get";
-import { SAMPLE_WALLET as W } from "../sample";
+import { SAMPLE_WALLET } from "../sample";
+
+const W = "11111111111111111111111111111111";
 
 const T0 = 1_765_000_020;
 const TOKEN = "TokenAAAA";
@@ -53,6 +55,14 @@ describe("getReport live", () => {
       expect(r.report.winRate.rate).toBe(1);
       expect(tilesFor(r.report).tiles[5].detail).toBe("No closed positions outside the top 100 could be compared.");
     });
+
+  it("falls back to saved data for the sample wallet when live calls fail", async () => {
+    mockNetwork(/helius|\/pnl/);
+    const r = await getReport(SAMPLE_WALLET, "UTC");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.source).toBe("sample");
+    expect(r.report.swaps).toBe(118);
+  });
 
   it("still reports an error when swaps or PnL fail", async () => {
     for (const failing of [/helius/, /\/pnl/]) {

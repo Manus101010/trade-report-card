@@ -14,10 +14,10 @@ export function shortWallet(w: string): string {
   return w.length > 12 ? `${w.slice(0, 4)}...${w.slice(-4)}` : w;
 }
 
-/** Font size for a card tile value so long values stay on two lines at most. */
+/** Font size for a card tile value so it stays inside the tile (two lines only at the smallest size). */
 export function valueFontSize(value: string): number {
   if (value.length > 30) return 22;
-  if (value.length > 22) return 26;
+  if (value.length > 16) return 26;
   return 34;
 }
 

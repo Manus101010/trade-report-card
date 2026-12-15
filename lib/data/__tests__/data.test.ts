@@ -3,7 +3,7 @@ import { duration, hourLabel, isWallet, pct, safeTimeZone, share, usd } from "@/
 import { buildReport, lotRange } from "../report";
 import { sampleReport, SAMPLE_WALLET } from "../sample";
 import { heliusContinueFrom, heliusSwaps, mapLimit, pickPool, priceRange, priceSwaps, rangeWindows, top100Mints, walletPnl } from "../fetchers";
-import { USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
+import { missingTokens, USDC, WSOL, type HeliusTx, type Swap } from "@/lib/stats";
 import { tilesFor } from "@/app/tiles";
 
 describe("format", () => {
@@ -57,14 +57,39 @@ describe("sample report and tiles", () => {
     const { tiles, risk } = tilesFor(r);
     expect(tiles).toHaveLength(6);
     expect(tiles[0].value).toBe("0.07% worse");
-    expect(tiles[1].value).toBe("89%");
-    expect(tiles[1].detail).toBe("81 of 91 tokens closed with a realised profit.");
-    expect(tiles[2].value).toBe("$34.0K vs <$1");
+    expect(tiles[1].value).toBe("At most 89%");
+    expect(tiles[1].detail).toBe("81 of 91 tokens closed with a realised profit. 16 tokens with the lowest results are missing from this data.");
+    expect(tiles[2].value).toBe("$34.0K vs incomplete");
     expect(tiles[3].empty).toBe(true);
-    expect(risk).toBe("Largest single token: MSTRx at 17% of traded volume ($493.1K of $2.9M).");
+    expect(risk).toBe("Largest single token: MSTRx at 17% of traded volume ($493.1K of $2.9M). 16 tokens not counted.");
     const all = JSON.stringify({ tiles, risk });
     expect(all).not.toMatch(/[–—]/);
     expect(all.toLowerCase()).not.toMatch(/you should|buy now|sell now/);
+  });
+});
+
+describe("tokens missing from the PnL data", () => {
+  const report = (vals: number[], total?: number) => tilesFor(buildReport({
+    wallet: "W", txs: [], executionValues: [], top100Mints: new Set(), sol: [], btc: [], timeZone: "UTC",
+    pnlJson: { data: { attributes: { total_tokens: total, token_stats: vals.map((v, i) => ({ address: `t${i}`, realized_pnl_usd: v })) } } },
+  })).tiles;
+  it("counts only what is missing", () => {
+    const j = (total: unknown, n: number) => ({ data: { attributes: { total_tokens: total, token_stats: Array(n).fill({}) } } });
+    expect(missingTokens(j(116, 100))).toBe(16);
+    expect(missingTokens(j(3, 3))).toBe(0);
+    expect(missingTokens(j(2, 3))).toBe(0);
+    expect(missingTokens(j(undefined, 3))).toBe(0);
+    expect(missingTokens(null)).toBe(0);
+  });
+  it("never shows an average loss it cannot know", () => {
+    expect(report([300, -1], 3)[2].value).toBe("$300.00 vs incomplete");
+    expect(report([300, -1], 3)[1].value).toBe("At most 50%");
+    expect(report([300, -1], 3)[1].detail).toContain("1 token with the lowest results is missing from this data.");
+    expect(report([300, 200], 3)[2]).toMatchObject({ value: "Not enough data", empty: true });
+  });
+  it("changes nothing when every token is there", () => {
+    expect(report([300, -100], 2)[2].value).toBe("$300.00 vs $100.00");
+    expect(report([300, -100], 2)[1].value).toBe("50%");
   });
 });
 

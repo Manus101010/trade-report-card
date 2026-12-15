@@ -23,6 +23,16 @@ export function tokenStatsFromCg(json: any): TokenStat[] {
 }
 
 /**
+ * Tokens the wallet traded that are not in token_stats (total_tokens minus the rows we hold).
+ * Rows come sorted by realised PnL, best first, so any missing ones have the lowest results.
+ */
+export function missingTokens(json: any): number {
+  const a = json?.data?.attributes;
+  const total = num(a?.total_tokens);
+  return total === null ? 0 : Math.max(0, total - (a?.token_stats?.length ?? 0));
+}
+
+/**
  * Drop SOL, USDC and USDT rows. They are the money the wallet trades with, not positions: the rest
  * of the report treats them as quote assets, and a stablecoin's "profit" is peg noise. Left in,
  * they count as wins or losses and can top the volume share line.
