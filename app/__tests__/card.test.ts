@@ -21,6 +21,7 @@ describe("share card copy", () => {
     expect(card.subtitle).toBe("118 swaps, 99 tokens, sample data");
     expect(card.footer).toBe("Data by CoinGecko API");
     expect(cardFor(r, "live").subtitle).toBe("118 swaps, 99 tokens");
+    expect(cardFor({ ...r, swaps: 1, tokens: 1 }, "live").subtitle).toBe("1 swap, 1 token");
   });
 
   it("has no dashes or advice", () => {
