@@ -42,9 +42,10 @@ export default function Home() {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const qs = `wallet=${encodeURIComponent(w)}&tz=${encodeURIComponent(tz)}`;
       const res = await fetch(`/api/report?${qs}`);
-      const j = await res.json();
+      // A platform timeout answers with a plain text page, not JSON.
+      const j = await res.json().catch(() => null);
       if (id !== requestId.current) return;
-      if (!res.ok) return setState({ kind: "error", message: j.error ?? "Something went wrong." });
+      if (!res.ok || !j) return setState({ kind: "error", message: j?.error ?? "The report took too long to load. Try again in a minute." });
       setState({ kind: "done", report: j.report, source: j.source, cardUrl: `/api/card?${qs}` });
     } catch {
       if (id !== requestId.current) return;

@@ -26,7 +26,7 @@ Say: "Every report becomes a shareable image, generated on the server, with Coin
 
 ## 2:15 to 2:40 How it is built
 Screen: GitHub README, the endpoints table.
-Say: "Swaps come from Helius, rebuilt from raw transfers because many Solana routers leave the parsed swap empty. Five CoinGecko endpoints do the rest: wallet PnL, token pools, minute candles, the top 100 list, and SOL and BTC price history. Every stats function has unit tests. All of it was built from 1 December."
+Say: "Swaps come from Helius, rebuilt from raw transfers because many Solana routers leave the parsed swap empty. Six CoinGecko endpoints do the rest: wallet PnL, token pools, minute candles, the top 100 list, the coin list with Solana addresses, and SOL and BTC price history. Every stats function has unit tests. All of it was built from 1 December."
 
 ## 2:40 to 2:50 Close
 Screen: back to the report.

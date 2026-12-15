@@ -6,10 +6,45 @@ const HOUR = 3600;
 
 export const hasKeys = () => Boolean(process.env.COINGECKO_API_KEY && process.env.HELIUS_API_KEY);
 
+const TIMEOUT_MS = 15_000;
+const BUSY = new Set([429, 502, 503, 504]);
+
+/** A failed API call. Its message is built here, so it is safe to show: no URL, header or key. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+}
+
+/**
+ * One API call with a time limit, so a stuck call cannot use up the whole request. A busy answer
+ * (rate limit or gateway error) is tried once more after a short wait. Network errors are replaced
+ * with our own text, because the original can quote the request, which holds a key.
+ */
+async function call(url: string, label: string, revalidate: number, headers: Record<string, string> = {}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { accept: "application/json", ...headers },
+        next: { revalidate },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      } as RequestInit);
+    } catch {
+      throw new ApiError(`${label} did not answer`);
+    }
+    if (attempt > 0 || !BUSY.has(res.status)) return res;
+    const after = Number(res.headers.get("retry-after") ?? NaN);
+    await new Promise((r) => setTimeout(r, Number.isFinite(after) ? Math.min(Math.max(after, 0), 3) * 1000 : 1000));
+  }
+}
+
+async function readJson(res: Response, label: string): Promise<any> {
+  try { return await res.json(); } catch { throw new ApiError(`${label} sent an incomplete answer`); }
+}
+
 async function getJson(url: string, headers: Record<string, string>, label: string, revalidate = HOUR) {
-  const res = await fetch(url, { headers: { accept: "application/json", ...headers }, next: { revalidate } });
-  if (!res.ok) throw new Error(`${label} failed with status ${res.status}`);
-  return res.json();
+  const res = await call(url, label, revalidate, headers);
+  if (!res.ok) throw new ApiError(`${label} failed with status ${res.status}`, res.status);
+  return readJson(res, label);
 }
 
 export const cg = (path: string, revalidate?: number) =>
@@ -25,20 +60,30 @@ export function heliusContinueFrom(body: string): string | null {
   return m ? m[1] : null;
 }
 
-/** Up to `pages` pages of 100 swap transactions, newest first. */
+/**
+ * Up to `pages` pages of 100 swap transactions, newest first. If a later page fails, the newer
+ * swaps already loaded are kept: a shorter recent history is still correct, so no need to fail.
+ */
 export async function heliusSwaps(wallet: string, pages = 5): Promise<HeliusTx[]> {
   const out: HeliusTx[] = [];
   let before = "";
   for (let p = 0; p < pages; p++) {
     const url = `https://api.helius.xyz/v0/addresses/${wallet}/transactions?api-key=${process.env.HELIUS_API_KEY}&type=SWAP&limit=100${before ? `&before=${before}` : ""}`;
-    const res = await fetch(url, { headers: { accept: "application/json" }, next: { revalidate: 600 } } as RequestInit);
-    if (!res.ok) {
-      const next = heliusContinueFrom(await res.text().catch(() => ""));
-      if (!next || next === before) throw new Error(`Helius swaps failed with status ${res.status}`);
-      before = next; // no swaps in that stretch, keep searching older history
-      continue;
+    let page: HeliusTx[];
+    try {
+      const res = await call(url, "Helius swaps", 600);
+      if (!res.ok) {
+        const next = heliusContinueFrom(await res.text().catch(() => ""));
+        if (!next || next === before) throw new ApiError(`Helius swaps failed with status ${res.status}`, res.status);
+        before = next; // no swaps in that stretch, keep searching older history
+        continue;
+      }
+      page = await readJson(res, "Helius swaps");
+    } catch (e) {
+      if (!out.length) throw e;
+      console.error("Older swaps skipped:", e instanceof ApiError ? e.message : "unknown error");
+      break;
     }
-    const page: HeliusTx[] = await res.json();
     if (!page.length) break;
     out.push(...page);
     before = page[page.length - 1].signature;
