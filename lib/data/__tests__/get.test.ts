@@ -61,4 +61,48 @@ describe("getReport live", () => {
       expect(r.ok).toBe(false);
     }
   });
+
+  /** Wraps the mocked network: `answer` may replace a response, or return undefined to pass through. */
+  function intercept(answer: (url: string) => Response | undefined) {
+    mockNetwork(null);
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => answer(url) ?? inner(url, init));
+  }
+  const busy = () => new Response("{}", { status: 429, headers: { "retry-after": "0" } });
+
+  it("tries once more when a call is rate limited", async () => {
+    const seen = new Set<string>();
+    intercept((url) => { if (seen.has(url)) return undefined; seen.add(url); return busy(); });
+    const r = await getReport(W, "UTC");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.report.swaps).toBe(2);
+    expect(r.report.longTail).not.toBeNull();
+  });
+
+  it("stops after the second busy answer, with a plain message", async () => {
+    let calls = 0;
+    intercept((url) => { if (!url.includes("helius")) return undefined; calls++; return busy(); });
+    expect(await getReport(W, "UTC")).toEqual({ ok: false, status: 503, error: "The data service is busy right now. Wait a minute and try again." });
+    expect(calls).toBe(2);
+  });
+
+  it("keeps newer swaps when an older page fails", async () => {
+    const full = [tx("s2", T0 + 3600, 1.5, -100), tx("s1", T0, -1, 100), ...Array.from({ length: 98 }, (_, i) => tx(`x${i}`, T0 - 60 - i, 0, 1))];
+    intercept((url) => {
+      if (!url.includes("helius")) return undefined;
+      return url.includes("before=") ? new Response("{}", { status: 500 }) : new Response(JSON.stringify(full));
+    });
+    const r = await getReport(W, "UTC");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.report.swaps).toBe(2);
+  });
+
+  it("never shows or logs text from a network error, which can quote a key", async () => {
+    vi.stubEnv("COINGECKO_API_KEY", "SECRETKEY");
+    for (const part of ["/pnl", "/coins/markets"]) {
+      intercept((url) => { if (url.includes(part)) throw new TypeError("bad header SECRETKEY"); return undefined; });
+      expect(JSON.stringify(await getReport(W, "UTC"))).not.toContain("SECRETKEY");
+    }
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("SECRETKEY");
+  });
 });

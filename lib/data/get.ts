@@ -1,6 +1,6 @@
 // One place that turns a wallet into a report. Used by /api/report and /api/card.
 import { buildReport, lotRange, type Report, type ReportInputs } from "./report";
-import { hasKeys, heliusSwaps, parseSwaps, priceRange, priceSwaps, top100Mints, walletPnl } from "./fetchers";
+import { ApiError, hasKeys, heliusSwaps, parseSwaps, priceRange, priceSwaps, top100Mints, walletPnl } from "./fetchers";
 import { SAMPLE_WALLET, sampleReport } from "./sample";
 
 export type GetReportResult =
@@ -24,7 +24,7 @@ async function majorsData(range: { from: number; to: number }): Promise<Majors> 
     ]);
     return { top100Mints: top100, sol, btc };
   } catch (e) {
-    console.error("Long tail tile skipped:", e instanceof Error ? e.message : "unknown error");
+    console.error("Long tail tile skipped:", e instanceof ApiError ? e.message : "unknown error");
     return NO_MAJORS;
   }
 }
@@ -45,7 +45,11 @@ export async function getReport(wallet: string, timeZone: string): Promise<GetRe
     const report = buildReport({ wallet, txs, pnlJson, executionValues, ...majors, timeZone });
     return { ok: true, source: "live", report };
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Unknown error";
-    return { ok: false, status: 502, error: `Could not load this wallet. ${message}` };
+    // Only our own messages are shown: anything else could quote a request that holds a key.
+    if (e instanceof ApiError && e.status === 429) {
+      return { ok: false, status: 503, error: "The data service is busy right now. Wait a minute and try again." };
+    }
+    const detail = e instanceof ApiError ? ` ${e.message}.` : "";
+    return { ok: false, status: 502, error: `Could not load this wallet.${detail} Try again in a minute.` };
   }
 }
