@@ -1,5 +1,5 @@
 import {
-  avgWinLoss, bestWorstHour, closedLots, closedPositions, executionQuality, largestVolumeShare, longTailVsMajors,
+  avgWinLoss, bestWorstHour, closedLots, closedPositions, executionQuality, largestVolumeShare, longTailVsMajors, missingTokens,
   parseSwaps, tokenStatsFromCg, tradedTokens, typicalHold, winRate, type HeliusTx, type PriceSeries,
 } from "@/lib/stats";
 
@@ -29,6 +29,8 @@ export function buildReport(i: ReportInputs) {
     timeZone: i.timeZone,
     swaps: swaps.length,
     tokens: stats.length,
+    /** Tokens left out of the PnL data. Always the lowest results, so losses are incomplete when above 0. */
+    missingTokens: missingTokens(i.pnlJson),
     execution: executionQuality(i.executionValues),
     winRate: winRate(stats),
     winLoss: avgWinLoss(stats),

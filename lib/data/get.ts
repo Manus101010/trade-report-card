@@ -45,6 +45,8 @@ export async function getReport(wallet: string, timeZone: string): Promise<GetRe
     const report = buildReport({ wallet, txs, pnlJson, executionValues, ...majors, timeZone });
     return { ok: true, source: "live", report };
   } catch (e) {
+    // The sample wallet always has saved data to show, labelled as sample data.
+    if (wallet === SAMPLE_WALLET) return { ok: true, source: "sample", report: sampleReport(timeZone) };
     // Only our own messages are shown: anything else could quote a request that holds a key.
     if (e instanceof ApiError && e.status === 429) {
       return { ok: false, status: 503, error: "The data service is busy right now. Wait a minute and try again." };

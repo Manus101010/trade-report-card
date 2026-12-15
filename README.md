@@ -80,6 +80,7 @@ Everything in this repo was built from 1 Dec 2026:
 ## Limits
 
 - Only the most recent swaps are priced against minute candles, to keep API calls down.
+- The saved sample data holds 100 of the wallet's 116 tokens, and the 16 missing ones have the lowest results. The report says so: the win rate reads "At most" and the average loss reads "incomplete". With live keys the app pages through all tokens.
 - Hold time, best hour and long tail need matched buys and sells. The sample wallet has no buys in its recent history, so those tiles show "Not enough data" for it.
 
 Mobile view:
